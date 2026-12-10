@@ -184,21 +184,19 @@ export function getQuadsWithoutBlankNodes<Q extends RDF.BaseQuad = RDF.Quad>(gra
 }
 
 /**
- * Convert the given term to a string key that, unlike termToString, distinguishes the empty IRI from the default graph.
+ * Convert the given term to a string key that, unlike termToString, is distinct for distinct terms with valid IRIs.
  * @param {Term} term A term.
- * @return {string} The term's key, with IRIs wrapped in angle brackets.
+ * @return {string} The term's key, with IRIs wrapped in angle brackets and quads as JSON arrays of term keys.
  */
 export function termToKey(term: RDF.Term): string {
-  return term.termType === 'NamedNode' ? `<${term.value}>` : termToString(term);
-}
-
-/**
- * Convert the given quad to a string key that differs for distinct quads with valid IRIs.
- * @param {Quad} quad A quad.
- * @return {string} The quad's key.
- */
-export function quadToKey<Q extends RDF.BaseQuad = RDF.Quad>(quad: Q): string {
-  return JSON.stringify(getTerms(quad).map(termToKey));
+  switch (term.termType) {
+  case 'NamedNode':
+    return `<${term.value}>`;
+  case 'Quad':
+    return JSON.stringify(getTerms(term).map(termToKey));
+  default:
+    return termToString(term);
+  }
 }
 
 /**
@@ -209,7 +207,7 @@ export function quadToKey<Q extends RDF.BaseQuad = RDF.Quad>(quad: Q): string {
 export function indexGraph<Q extends RDF.BaseQuad = RDF.Quad>(graph: Q[]): IGraphIndex<Q> {
   const index: IGraphIndex<Q> = {};
   for (const quad of graph) {
-    index[quadToKey(quad)] = quad;
+    index[termToKey(quad)] = quad;
   }
   return index;
 }

@@ -11,7 +11,6 @@ import {
   isTermGrounded,
   quadToSignature,
   hashNumber,
-  quadToKey,
   termToKey,
   termToSignature, uniqGraph,
 } from "../lib/RdfIsomorphic";
@@ -468,12 +467,17 @@ describe('termToKey', () => {
   it('should be the term string for other terms', () => {
     return expect(termToKey(DF.blankNode('abc'))).toEqual('_:abc');
   });
-});
 
-describe('quadToKey', () => {
-  it('should be the JSON array of term keys', () => {
-    return expect(quadToKey(DF.quad(DF.namedNode('s'), DF.namedNode('p'), DF.literal('o'))))
+  it('should be the JSON array of term keys for quads', () => {
+    return expect(termToKey(DF.quad(DF.namedNode('s'), DF.namedNode('p'), DF.literal('o'))))
       .toEqual('["<s>","<p>","\\"o\\"",""]');
+  });
+
+  it('should distinguish IRIs from variables in nested quads', () => {
+    const quadWithIri = DF.quad(DF.namedNode('s'), DF.namedNode('p'), DF.namedNode('?x'));
+    const quadWithVariable = DF.quad(DF.namedNode('s'), DF.namedNode('p'), DF.variable('x'));
+    return expect(termToKey(DF.quad(DF.namedNode('a'), DF.namedNode('b'), quadWithIri)))
+      .not.toEqual(termToKey(DF.quad(DF.namedNode('a'), DF.namedNode('b'), quadWithVariable)));
   });
 });
 
