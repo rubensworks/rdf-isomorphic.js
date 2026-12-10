@@ -193,7 +193,7 @@ export function termToKey(term: RDF.Term): string {
 }
 
 /**
- * Convert the given quad to a string key that is unique for each distinct quad.
+ * Convert the given quad to a string key that differs for distinct quads with valid IRIs.
  * @param {Quad} quad A quad.
  * @return {string} The quad's key.
  */
