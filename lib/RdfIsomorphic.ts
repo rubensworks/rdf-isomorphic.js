@@ -220,7 +220,7 @@ export function indexGraph<Q extends RDF.BaseQuad = RDF.Quad>(graph: Q[]): IGrap
  * @return {Quad[]} An array of quads, the order does not matter.
  */
 export function deindexGraph<Q extends RDF.BaseQuad = RDF.Quad>(indexedGraph: IGraphIndex<Q>): Q[] {
-  return Object.keys(indexedGraph).map((quadKey) => indexedGraph[quadKey]);
+  return hashValues(indexedGraph);
 }
 
 /**

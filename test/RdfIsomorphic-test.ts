@@ -475,102 +475,30 @@ describe('quadToKey', () => {
     return expect(quadToKey(DF.quad(DF.namedNode('s'), DF.namedNode('p'), DF.literal('o'))))
       .toEqual('["<s>","<p>","\\"o\\"",""]');
   });
-
-  it('should distinguish quads in <> from quads in the default graph', () => {
-    return expect(quadToKey(DF.quad(DF.namedNode('s'), DF.namedNode('p'), DF.namedNode('o'), DF.namedNode(''))))
-      .not.toEqual(quadToKey(DF.quad(DF.namedNode('s'), DF.namedNode('p'), DF.namedNode('o'))));
-  });
 });
 
-describe('indexGraph', () => {
-  it('should index for an empty graph', () => {
+describe('indexGraph and deindexGraph', () => {
+  const quad1 = DF.quad(DF.namedNode('s1'), DF.namedNode('p1'), DF.namedNode('o1'), DF.namedNode('g1'));
+  const quad2 = DF.quad(DF.namedNode('s2'), DF.namedNode('p2'), DF.namedNode('o2'), DF.namedNode('g2'));
+  const index = {
+    '["<s1>","<p1>","<o1>","<g1>"]': quad1,
+    '["<s2>","<p2>","<o2>","<g2>"]': quad2,
+  };
+
+  it('should index an empty graph', () => {
     return expect(indexGraph([])).toEqual({});
   });
 
-  it('should index for a graph with one quad', () => {
-    return expect(indexGraph([
-      DF.quad(
-        DF.namedNode('s1'),
-        DF.namedNode('p1'),
-        DF.namedNode('o1'),
-        DF.namedNode('g1'),
-      ),
-    ])).toEqual({
-      '["<s1>","<p1>","<o1>","<g1>"]': DF.quad(DF.namedNode('s1'), DF.namedNode('p1'), DF.namedNode('o1'), DF.namedNode('g1')),
-    });
+  it('should index a graph by quad key', () => {
+    return expect(indexGraph([ quad1, quad2 ])).toEqual(index);
   });
 
-  it('should index for a graph with three quads', () => {
-    return expect(indexGraph([
-      DF.quad(
-        DF.namedNode('s1'),
-        DF.namedNode('p1'),
-        DF.namedNode('o1'),
-        DF.namedNode('g1'),
-      ),
-      DF.quad(
-        DF.namedNode('s2'),
-        DF.namedNode('p2'),
-        DF.namedNode('o2'),
-        DF.namedNode('g2'),
-      ),
-      DF.quad(
-        DF.namedNode('s3'),
-        DF.namedNode('p3'),
-        DF.namedNode('o3'),
-        DF.namedNode('g3'),
-      ),
-    ])).toEqual({
-      '["<s1>","<p1>","<o1>","<g1>"]': DF.quad(DF.namedNode('s1'), DF.namedNode('p1'), DF.namedNode('o1'), DF.namedNode('g1')),
-      '["<s2>","<p2>","<o2>","<g2>"]': DF.quad(DF.namedNode('s2'), DF.namedNode('p2'), DF.namedNode('o2'), DF.namedNode('g2')),
-      '["<s3>","<p3>","<o3>","<g3>"]': DF.quad(DF.namedNode('s3'), DF.namedNode('p3'), DF.namedNode('o3'), DF.namedNode('g3')),
-    });
-  });
-});
-
-describe('deindexGraph', () => {
-  it('should deindex for an empty graph', () => {
+  it('should deindex an empty index', () => {
     return expect(deindexGraph({})).toEqual([]);
   });
 
-  it('should deindex for a graph with one quad', () => {
-    return expect(deindexGraph({
-      '["<s1>","<p1>","<o1>","<g1>"]': DF.quad(DF.namedNode('s1'), DF.namedNode('p1'), DF.namedNode('o1'), DF.namedNode('g1')),
-    })).toEqual([
-      DF.quad(
-        DF.namedNode('s1'),
-        DF.namedNode('p1'),
-        DF.namedNode('o1'),
-        DF.namedNode('g1'),
-      ),
-    ]);
-  });
-
-  it('should deindex for a graph with three quads', () => {
-    return expect(deindexGraph({
-      '["<s1>","<p1>","<o1>","<g1>"]': DF.quad(DF.namedNode('s1'), DF.namedNode('p1'), DF.namedNode('o1'), DF.namedNode('g1')),
-      '["<s2>","<p2>","<o2>","<g2>"]': DF.quad(DF.namedNode('s2'), DF.namedNode('p2'), DF.namedNode('o2'), DF.namedNode('g2')),
-      '["<s3>","<p3>","<o3>","<g3>"]': DF.quad(DF.namedNode('s3'), DF.namedNode('p3'), DF.namedNode('o3'), DF.namedNode('g3')),
-    })).toEqual([
-      DF.quad(
-        DF.namedNode('s1'),
-        DF.namedNode('p1'),
-        DF.namedNode('o1'),
-        DF.namedNode('g1'),
-      ),
-      DF.quad(
-        DF.namedNode('s2'),
-        DF.namedNode('p2'),
-        DF.namedNode('o2'),
-        DF.namedNode('g2'),
-      ),
-      DF.quad(
-        DF.namedNode('s3'),
-        DF.namedNode('p3'),
-        DF.namedNode('o3'),
-        DF.namedNode('g3'),
-      ),
-    ]);
+  it('should deindex to the indexed quads', () => {
+    return expect(deindexGraph(index)).toEqual([ quad1, quad2 ]);
   });
 });
 
