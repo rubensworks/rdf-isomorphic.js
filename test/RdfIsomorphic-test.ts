@@ -1,27 +1,35 @@
-import { DataFactory } from "rdf-data-factory";
-import {createReadStream, readdirSync} from "fs";
-import {StreamParser} from 'n3';
-import * as RDF from "@rdfjs/types";
+import { createReadStream, readdirSync } from 'node:fs';
+import path from 'node:path';
+import type * as RDF from '@rdfjs/types';
+import { arrayifyStream } from 'arrayify-stream';
+import { StreamParser } from 'n3';
+import { DataFactory } from 'rdf-data-factory';
 import {
   deindexGraph,
-  getGraphBlankNodes, getQuadsWithBlankNodes, getQuadsWithoutBlankNodes,
+  getGraphBlankNodes,
+  getQuadsWithBlankNodes,
+  getQuadsWithoutBlankNodes,
   hashTerm,
-  hashTerms, hashValues, hasValue, indexGraph,
+  hashTerms,
+  hashValues,
+  hasValue,
+  indexGraph,
   isomorphic,
   isTermGrounded,
   quadToSignature,
   hashNumber,
   termToKey,
-  termToSignature, uniqGraph,
-} from "../lib/RdfIsomorphic";
-// tslint:disable-next-line:no-var-requires
-const arrayifyStream = require('arrayify-stream');
+  termToSignature,
+  uniqGraph,
+} from '../lib/RdfIsomorphic';
 
 const DF = new DataFactory<RDF.BaseQuad>();
 
 describe('isomorphic', () => {
-  loadIsomorphicFiles(__dirname + '/assets/isomorphic/', true);
-  loadIsomorphicFiles(__dirname + '/assets/non_isomorphic/', false);
+  const pathIsomorphic = path.join(__dirname, 'assets', 'isomorphic');
+  const pathNonIsomorphic = path.join(__dirname, 'assets', 'non_isomorphic');
+  loadIsomorphicFiles(pathIsomorphic, true);
+  loadIsomorphicFiles(pathNonIsomorphic, false);
 
   describe('for pathological cases', () => {
     /* These cases are not possible in practise, as RDF does not allow blank predicates. */
@@ -40,7 +48,7 @@ describe('isomorphic', () => {
           DF.blankNode('c2'),
         ),
       ];
-      return expect(isomorphic(graphA, graphB)).toBe(true);
+      expect(isomorphic(graphA, graphB)).toBe(true);
     });
 
     it('should be isomorphic for 2 graphs with two unconnected full-blank triples', () => {
@@ -68,7 +76,7 @@ describe('isomorphic', () => {
           DF.blankNode('f2'),
         ),
       ];
-      return expect(isomorphic(graphA, graphB)).toBe(true);
+      expect(isomorphic(graphA, graphB)).toBe(true);
     });
 
     it('should be isomorphic for 2 graphs with two connected full-blank triples', () => {
@@ -96,7 +104,7 @@ describe('isomorphic', () => {
           DF.blankNode('f2'),
         ),
       ];
-      return expect(isomorphic(graphA, graphB)).toBe(true);
+      expect(isomorphic(graphA, graphB)).toBe(true);
     });
 
     it('should be isomorphic for 2 graphs with two connected partially-blank triples', () => {
@@ -124,7 +132,7 @@ describe('isomorphic', () => {
           DF.blankNode('f2'),
         ),
       ];
-      return expect(isomorphic(graphA, graphB)).toBe(true);
+      expect(isomorphic(graphA, graphB)).toBe(true);
     });
 
     it('should be isomorphic for 2 equal graphs where one contains duplicates', () => {
@@ -152,7 +160,7 @@ describe('isomorphic', () => {
           DF.blankNode('c2'),
         ),
       ];
-      return expect(isomorphic(graphA, graphB)).toBe(true);
+      expect(isomorphic(graphA, graphB)).toBe(true);
     });
 
     it('should not be isomorphic for 2 graphs with single full-blank triples', () => {
@@ -170,7 +178,7 @@ describe('isomorphic', () => {
           DF.blankNode('c2'),
         ),
       ];
-      return expect(isomorphic(graphA, graphB)).toBe(false);
+      expect(isomorphic(graphA, graphB)).toBe(false);
     });
   });
 
@@ -181,7 +189,7 @@ describe('isomorphic', () => {
         DF.quad(DF.blankNode('x'), DF.namedNode('p'), DF.literal('b')),
       ];
       const graphB = [ DF.quad(DF.blankNode('y'), DF.namedNode('p'), DF.literal('a"|@self|<p>|"b')) ];
-      return expect(isomorphic(graphA, graphB)).toBe(false);
+      expect(isomorphic(graphA, graphB)).toBe(false);
     });
   });
 
@@ -191,45 +199,49 @@ describe('isomorphic', () => {
     it('should not be isomorphic for a quad in <> and in the default graph', () => {
       const graphA = [ DF.quad(DF.namedNode('s'), DF.namedNode('p'), DF.namedNode('o'), emptyIri) ];
       const graphB = [ DF.quad(DF.namedNode('s'), DF.namedNode('p'), DF.namedNode('o')) ];
-      return expect(isomorphic(graphA, graphB)).toBe(false);
+      expect(isomorphic(graphA, graphB)).toBe(false);
     });
 
     it('should not be isomorphic for a blank quad in <> and in the default graph', () => {
       const graphA = [ DF.quad(DF.blankNode('a'), DF.namedNode('p'), DF.namedNode('o'), emptyIri) ];
       const graphB = [ DF.quad(DF.blankNode('b'), DF.namedNode('p'), DF.namedNode('o')) ];
-      return expect(isomorphic(graphA, graphB)).toBe(false);
+      expect(isomorphic(graphA, graphB)).toBe(false);
     });
 
     it('should be isomorphic for blank quads with <> in every position', () => {
       const graphA = [ DF.quad(emptyIri, emptyIri, DF.blankNode('a'), emptyIri) ];
       const graphB = [ DF.quad(emptyIri, emptyIri, DF.blankNode('b'), emptyIri) ];
-      return expect(isomorphic(graphA, graphB)).toBe(true);
+      expect(isomorphic(graphA, graphB)).toBe(true);
     });
   });
 });
 
-function loadIsomorphicFiles(path: string, expected: boolean) {
-  for (const subDir of readdirSync(path)) {
-    it(subDir + (expected ? ' should contain isomorphic graphs' : ' should contain non-isomorphic graphs'),
-      async () => {
-        const graphA = await loadGraph(path + subDir + '/' + subDir + '-1.nq');
-        const graphB = await loadGraph(path + subDir + '/' + subDir + '-2.nq');
-        return expect(isomorphic(graphA, graphB)).toBe(expected);
-      });
-  }
+function loadIsomorphicFiles(pathDir: string, expected: boolean) {
+  const subDirs: string[] = readdirSync(pathDir);
+  describe(expected ? 'isomorphic datasets' : 'non-isomorphic datasets', () => {
+    it.each(subDirs)(
+      `%s${expected ? ' should contain isomorphic graphs' : ' should contain non-isomorphic graphs'}`,
+      async(subDir: string) => {
+        const pathTest = path.join(pathDir, subDir);
+        const graphA = await loadGraph(path.join(pathTest, `${subDir}-1.nq`));
+        const graphB = await loadGraph(path.join(pathTest, `${subDir}-2.nq`));
+        expect(isomorphic(graphA, graphB)).toBe(expected);
+      },
+    );
+  });
 }
 
 function loadGraph(file: string): Promise<RDF.Quad[]> {
-  return arrayifyStream(createReadStream(file).pipe(new StreamParser({ baseIRI: file })));
+  return arrayifyStream<RDF.Quad>(createReadStream(file).pipe(new StreamParser({ baseIRI: file })));
 }
 
 describe('hashValues', () => {
   it('should return an empty array for an empty hash', () => {
-    return expect(hashValues({})).toEqual([]);
+    expect(hashValues({})).toEqual([]);
   });
 
   it('should return a non-empty array for a non-empty hash', () => {
-    return expect(hashValues({
+    expect(hashValues({
       0: 'aa',
       11: 'bb',
       22: 'cc',
@@ -243,18 +255,18 @@ describe('hashValues', () => {
 
 describe('hasValue', () => {
   it('should false for an empty hash', () => {
-    return expect(hasValue({}, 'aa')).toBeFalsy();
+    expect(hasValue({}, 'aa')).toBeFalsy();
   });
 
   it('should false for a hash without the given value', () => {
-    return expect(hasValue({
+    expect(hasValue({
       11: 'bb',
       22: 'cc',
     }, 'aa')).toBeFalsy();
   });
 
   it('should true for a hash with the given value', () => {
-    return expect(hasValue({
+    expect(hasValue({
       0: 'aa',
       11: 'bb',
       22: 'cc',
@@ -264,11 +276,11 @@ describe('hasValue', () => {
 
 describe('getQuadsWithBlankNodes', () => {
   it('should return an empty array for an empty graph', () => {
-    return expect(getQuadsWithBlankNodes([])).toEqual([]);
+    expect(getQuadsWithBlankNodes([])).toEqual([]);
   });
 
   it('should return an the correct quads for a non-empty graph', () => {
-    return expect(getQuadsWithBlankNodes([
+    expect(getQuadsWithBlankNodes([
       DF.quad(
         DF.namedNode('s1'),
         DF.namedNode('p1'),
@@ -298,7 +310,7 @@ describe('getQuadsWithBlankNodes', () => {
   });
 
   it('should return an the correct quads for nested quads', () => {
-    return expect(getQuadsWithBlankNodes([
+    expect(getQuadsWithBlankNodes([
       DF.quad(
         DF.quad(
           DF.namedNode('s1'),
@@ -371,11 +383,11 @@ describe('getQuadsWithBlankNodes', () => {
 
 describe('getQuadsWithoutBlankNodes', () => {
   it('should return an empty array for an empty graph', () => {
-    return expect(getQuadsWithoutBlankNodes([])).toEqual([]);
+    expect(getQuadsWithoutBlankNodes([])).toEqual([]);
   });
 
   it('should return an the correct quads for a non-empty graph', () => {
-    return expect(getQuadsWithoutBlankNodes([
+    expect(getQuadsWithoutBlankNodes([
       DF.quad(
         DF.namedNode('s1'),
         DF.namedNode('p1'),
@@ -411,7 +423,7 @@ describe('getQuadsWithoutBlankNodes', () => {
   });
 
   it('should return an the correct quads for nested quads', () => {
-    return expect(getQuadsWithoutBlankNodes([
+    expect(getQuadsWithoutBlankNodes([
       DF.quad(
         DF.quad(
           DF.namedNode('s1'),
@@ -468,18 +480,18 @@ describe('getQuadsWithoutBlankNodes', () => {
 
 describe('termToKey', () => {
   it('should prefix the term string with its type initial and length', () => {
-    return expect(termToKey(DF.literal('d'))).toEqual('L3:"d"');
+    expect(termToKey(DF.literal('d'))).toBe('L3:"d"');
   });
 
   it('should nest the keys of quoted triples', () => {
-    return expect(termToKey(DF.quad(DF.namedNode('s'), DF.namedNode('p'), DF.literal('o'))))
-      .toEqual('Q17:N1:sN1:pL3:"o"D0:');
+    expect(termToKey(DF.quad(DF.namedNode('s'), DF.namedNode('p'), DF.literal('o'))))
+      .toBe('Q17:N1:sN1:pL3:"o"D0:');
   });
 
   it('should distinguish IRIs from variables in quoted triples', () => {
     const quadWithIri = DF.quad(DF.namedNode('s'), DF.namedNode('p'), DF.namedNode('?x'));
     const quadWithVariable = DF.quad(DF.namedNode('s'), DF.namedNode('p'), DF.variable('x'));
-    return expect(termToKey(quadWithIri)).not.toEqual(termToKey(quadWithVariable));
+    expect(termToKey(quadWithIri)).not.toEqual(termToKey(quadWithVariable));
   });
 });
 
@@ -492,29 +504,29 @@ describe('indexGraph and deindexGraph', () => {
   };
 
   it('should index an empty graph', () => {
-    return expect(indexGraph([])).toEqual({});
+    expect(indexGraph([])).toEqual({});
   });
 
   it('should index a graph by quad key', () => {
-    return expect(indexGraph([ quad1, quad2 ])).toEqual(index);
+    expect(indexGraph([ quad1, quad2 ])).toEqual(index);
   });
 
   it('should deindex an empty index', () => {
-    return expect(deindexGraph({})).toEqual([]);
+    expect(deindexGraph({})).toEqual([]);
   });
 
   it('should deindex to the indexed quads', () => {
-    return expect(deindexGraph(index)).toEqual([ quad1, quad2 ]);
+    expect(deindexGraph(index)).toEqual([ quad1, quad2 ]);
   });
 });
 
 describe('uniqGraph', () => {
   it('should uniqueify for an empty graph', () => {
-    return expect(uniqGraph([])).toEqual([]);
+    expect(uniqGraph([])).toEqual([]);
   });
 
   it('should uniqueify for a graph with one quad', () => {
-    return expect(uniqGraph([
+    expect(uniqGraph([
       DF.quad(
         DF.namedNode('s1'),
         DF.namedNode('p1'),
@@ -532,7 +544,7 @@ describe('uniqGraph', () => {
   });
 
   it('should uniqueify for a graph with two unique quads', () => {
-    return expect(uniqGraph([
+    expect(uniqGraph([
       DF.quad(
         DF.namedNode('s1'),
         DF.namedNode('p1'),
@@ -570,11 +582,11 @@ describe('uniqGraph', () => {
 
 describe('getGraphBlankNodes', () => {
   it('should return an empty array for an empty graph', () => {
-    return expect(getGraphBlankNodes([])).toEqual([]);
+    expect(getGraphBlankNodes([])).toEqual([]);
   });
 
   it('should return an empty array for a graph without blank nodes', () => {
-    return expect(getGraphBlankNodes([
+    expect(getGraphBlankNodes([
       DF.quad(
         DF.namedNode('s1'),
         DF.namedNode('p1'),
@@ -591,7 +603,7 @@ describe('getGraphBlankNodes', () => {
   });
 
   it('should return an non-empty array for a graph with blank nodes', () => {
-    return expect(getGraphBlankNodes([
+    expect(getGraphBlankNodes([
       DF.quad(
         DF.namedNode('s1'),
         DF.namedNode('p1'),
@@ -611,7 +623,7 @@ describe('getGraphBlankNodes', () => {
   });
 
   it('should return an non-empty array for a graph with unique blank nodes', () => {
-    return expect(getGraphBlankNodes([
+    expect(getGraphBlankNodes([
       DF.quad(
         DF.namedNode('s'),
         DF.namedNode('p'),
@@ -630,7 +642,7 @@ describe('getGraphBlankNodes', () => {
   });
 
   it('should return an empty array for a graph with nested quads without blank nodes', () => {
-    return expect(getGraphBlankNodes([
+    expect(getGraphBlankNodes([
       DF.quad(
         DF.quad(
           DF.namedNode('s1'),
@@ -657,7 +669,7 @@ describe('getGraphBlankNodes', () => {
   });
 
   it('should return an empty array for a graph with nested quads with blank nodes', () => {
-    return expect(getGraphBlankNodes([
+    expect(getGraphBlankNodes([
       DF.quad(
         DF.quad(
           DF.namedNode('s1'),
@@ -828,7 +840,7 @@ describe('hashTerm', () => {
         DF.namedNode('def'),
         DF.namedNode('def'),
       ),
-    ], {})).toEqual([true, hashNumber('')]);
+    ], {})).toEqual([ true, hashNumber('') ]);
   });
 
   it('should create grounded hashes for a single quad with equal terms', () => {
@@ -838,7 +850,7 @@ describe('hashTerm', () => {
         DF.namedNode('abc'),
         DF.namedNode('abc'),
       ),
-    ], {})).toEqual([true, hashNumber('@self@self@selfD0:')]);
+    ], {})).toEqual([ true, hashNumber('@self@self@selfD0:') ]);
   });
 
   it('should create grounded hashes for a single quad with different terms', () => {
@@ -848,7 +860,7 @@ describe('hashTerm', () => {
         DF.namedNode('def'),
         DF.namedNode('ghi'),
       ),
-    ], {})).toEqual([true, hashNumber('@selfN3:defN3:ghiD0:')]);
+    ], {})).toEqual([ true, hashNumber('@selfN3:defN3:ghiD0:') ]);
   });
 
   it('should create grounded hashes for a single quad that has the a blank node that is not hashed', () => {
@@ -858,7 +870,7 @@ describe('hashTerm', () => {
         DF.namedNode('def'),
         DF.namedNode('ghi'),
       ),
-    ], {})).toEqual([true, hashNumber('@selfN3:defN3:ghiD0:')]);
+    ], {})).toEqual([ true, hashNumber('@selfN3:defN3:ghiD0:') ]);
   });
 
   it('should create grounded hashes for a single quad with an external blank node', () => {
@@ -868,7 +880,7 @@ describe('hashTerm', () => {
         DF.namedNode('def'),
         DF.namedNode('ghi'),
       ),
-    ], {})).toEqual([true, hashNumber('')]);
+    ], {})).toEqual([ true, hashNumber('') ]);
   });
 
   it('should create ungrounded hashes for a single quad with the blank node that is not hashed but also ' +
@@ -879,7 +891,7 @@ describe('hashTerm', () => {
         DF.blankNode('def'),
         DF.namedNode('ghi'),
       ),
-    ], {})).toEqual([false, hashNumber('@self@blankN3:ghiD0:')]);
+    ], {})).toEqual([ false, hashNumber('@self@blankN3:ghiD0:') ]);
   });
 
   it('should create ungrounded hashes for a two quads with the same blank node that is not hashed but also ' +
@@ -895,7 +907,7 @@ describe('hashTerm', () => {
         DF.blankNode('def2'),
         DF.namedNode('ghi2'),
       ),
-    ], {})).toEqual([false, hashNumber('@self@blankN4:ghi1D0:@self@blankN4:ghi2D0:')]);
+    ], {})).toEqual([ false, hashNumber('@self@blankN4:ghi1D0:@self@blankN4:ghi2D0:') ]);
   });
 
   it('should create ungrounded hashes for a two quads, one with the same blank node, and one with another ' +
@@ -911,7 +923,7 @@ describe('hashTerm', () => {
         DF.blankNode('def2'),
         DF.namedNode('ghi2'),
       ),
-    ], {})).toEqual([false, hashNumber('@self@blankN4:ghi1D0:')]);
+    ], {})).toEqual([ false, hashNumber('@self@blankN4:ghi1D0:') ]);
   });
 
   it('should create grounded hashes for a single quad with the blank node that is not hashed but also ' +
@@ -922,7 +934,7 @@ describe('hashTerm', () => {
         DF.blankNode('def'),
         DF.namedNode('ghi'),
       ),
-    ], { '_:def': 123 })).toEqual([true, hashNumber('@self#3:123N3:ghiD0:')]);
+    ], { '_:def': 123 })).toEqual([ true, hashNumber('@self#3:123N3:ghiD0:') ]);
   });
 
   it('should create grounded hashes for a single quad2 with the blank node that is not hashed but also ' +
@@ -933,7 +945,7 @@ describe('hashTerm', () => {
         DF.blankNode('def'),
         DF.namedNode('ghi'),
       ),
-    ], { '_:abc': 123 })).toEqual([true, hashNumber('#3:123@selfN3:ghiD0:')]);
+    ], { '_:abc': 123 })).toEqual([ true, hashNumber('#3:123@selfN3:ghiD0:') ]);
   });
 
   it('should return an empty hash for an unrelated nested quad', () => {
@@ -947,7 +959,7 @@ describe('hashTerm', () => {
         DF.namedNode('def'),
         DF.namedNode('def'),
       ),
-    ], {})).toEqual([true, hashNumber('')]);
+    ], {})).toEqual([ true, hashNumber('') ]);
   });
 
   it('should create grounded hashes for a single nested quad with equal terms', () => {
@@ -961,7 +973,7 @@ describe('hashTerm', () => {
         DF.namedNode('abc'),
         DF.namedNode('abc'),
       ),
-    ], {})).toEqual([true, hashNumber('Q18:@self@self@selfD0:@self@selfD0:')]);
+    ], {})).toEqual([ true, hashNumber('Q18:@self@self@selfD0:@self@selfD0:') ]);
   });
 
   it('should create grounded hashes for a single nested quad with different terms', () => {
@@ -975,7 +987,7 @@ describe('hashTerm', () => {
         DF.namedNode('abc'),
         DF.namedNode('abc'),
       ),
-    ], {})).toEqual([true, hashNumber('Q20:@selfN3:defN3:ghiD0:@self@selfD0:')]);
+    ], {})).toEqual([ true, hashNumber('Q20:@selfN3:defN3:ghiD0:@self@selfD0:') ]);
   });
 
   it('should create grounded hashes for a single nested quad that has the blank node that is not hashed', () => {
@@ -989,10 +1001,10 @@ describe('hashTerm', () => {
         DF.blankNode('abc'),
         DF.blankNode('abc'),
       ),
-    ], {})).toEqual([true, hashNumber('Q20:@selfN3:defN3:ghiD0:@self@selfD0:')]);
+    ], {})).toEqual([ true, hashNumber('Q20:@selfN3:defN3:ghiD0:@self@selfD0:') ]);
   });
 
-  it('should create grounded hashes for a single nested quad that has the blank node (only in nested) that is not hashed', () => {
+  it('should create grounded hashes for single nested quad where blank node in nested is not hashed', () => {
     expect(hashTerm(DF.blankNode('abc'), [
       DF.quad(
         DF.quad(
@@ -1003,7 +1015,7 @@ describe('hashTerm', () => {
         DF.namedNode('def'),
         DF.namedNode('ghi'),
       ),
-    ], {})).toEqual([true, hashNumber('Q20:@selfN3:defN3:ghiD0:N3:defN3:ghiD0:')]);
+    ], {})).toEqual([ true, hashNumber('Q20:@selfN3:defN3:ghiD0:N3:defN3:ghiD0:') ]);
   });
 
   it('should create ungrounded hashes for a single nested quad with the blank node that is not hashed but also ' +
@@ -1018,7 +1030,7 @@ describe('hashTerm', () => {
         DF.namedNode('def'),
         DF.namedNode('ghi'),
       ),
-    ], {})).toEqual([false, hashNumber('Q20:@self@blankN3:ghiD0:N3:defN3:ghiD0:')]);
+    ], {})).toEqual([ false, hashNumber('Q20:@self@blankN3:ghiD0:N3:defN3:ghiD0:') ]);
   });
 
   it('should create ungrounded hashes for a two nested quads with the same blank node that is not hashed but also ' +
@@ -1042,7 +1054,10 @@ describe('hashTerm', () => {
         DF.namedNode('def'),
         DF.namedNode('ghi'),
       ),
-    ], {})).toEqual([false, hashNumber('Q21:@self@blankN4:ghi1D0:N3:defN3:ghiD0:Q21:@self@blankN4:ghi2D0:N3:defN3:ghiD0:')]);
+    ], {})).toEqual([
+      false,
+      hashNumber('Q21:@self@blankN4:ghi1D0:N3:defN3:ghiD0:Q21:@self@blankN4:ghi2D0:N3:defN3:ghiD0:'),
+    ]);
   });
 
   it('should create ungrounded hashes for a two nested quads, one with the same blank node, and one with another ' +
@@ -1066,7 +1081,7 @@ describe('hashTerm', () => {
         DF.namedNode('def'),
         DF.namedNode('ghi'),
       ),
-    ], {})).toEqual([false, hashNumber('Q21:@self@blankN4:ghi1D0:N3:defN3:ghiD0:')]);
+    ], {})).toEqual([ false, hashNumber('Q21:@self@blankN4:ghi1D0:N3:defN3:ghiD0:') ]);
   });
 
   it('should create grounded hashes for a single nested quad with the blank node that is not hashed but also ' +
@@ -1081,7 +1096,7 @@ describe('hashTerm', () => {
         DF.namedNode('def'),
         DF.namedNode('ghi'),
       ),
-    ], { '_:def': 123 })).toEqual([true, hashNumber('Q20:@self#3:123N3:ghiD0:N3:defN3:ghiD0:')]);
+    ], { '_:def': 123 })).toEqual([ true, hashNumber('Q20:@self#3:123N3:ghiD0:N3:defN3:ghiD0:') ]);
   });
 
   it('should create grounded hashes for a single nested quad2 with the blank node that is not hashed but also ' +
@@ -1096,51 +1111,51 @@ describe('hashTerm', () => {
         DF.namedNode('def'),
         DF.namedNode('ghi'),
       ),
-    ], { '_:abc': 123 })).toEqual([true, hashNumber('Q20:#3:123@selfN3:ghiD0:N3:defN3:ghiD0:')]);
+    ], { '_:abc': 123 })).toEqual([ true, hashNumber('Q20:#3:123@selfN3:ghiD0:N3:defN3:ghiD0:') ]);
   });
 });
 
 describe('hashNumber', () => {
   it('should create hashes', () => {
-    expect(hashNumber('aaa')).toEqual(3033554871);
+    expect(hashNumber('aaa')).toBe(3033554871);
   });
 });
 
 describe('quadToSignature', () => {
   it('should concat calls to termToSignature for all terms', () => {
-    return expect(quadToSignature(DF.quad(
+    expect(quadToSignature(DF.quad(
       DF.namedNode('abc'),
       DF.namedNode('pred'),
       DF.blankNode('abc'),
       DF.defaultGraph(),
-    ), { '_:abc': 123 }, DF.namedNode('abc'))).toEqual('@selfN4:pred#3:123D0:');
+    ), { '_:abc': 123 }, DF.namedNode('abc'))).toBe('@selfN4:pred#3:123D0:');
   });
 });
 
 describe('termToSignature', () => {
   it('should be @self for equal terms', () => {
-    return expect(termToSignature(DF.namedNode('abc'), {}, DF.namedNode('abc'))).toEqual('@self');
+    expect(termToSignature(DF.namedNode('abc'), {}, DF.namedNode('abc'))).toBe('@self');
   });
 
   it('should be @self for equal blank terms', () => {
-    return expect(termToSignature(DF.blankNode('abc'), {}, DF.blankNode('abc'))).toEqual('@self');
+    expect(termToSignature(DF.blankNode('abc'), {}, DF.blankNode('abc'))).toBe('@self');
   });
 
   it('should be the node string for non-equal non-blank terms', () => {
-    return expect(termToSignature(DF.namedNode('abc'), {}, DF.namedNode('def'))).toEqual('N3:abc');
+    expect(termToSignature(DF.namedNode('abc'), {}, DF.namedNode('def'))).toBe('N3:abc');
   });
 
   it('should be @blank for non-equal blank terms that are not hashed yet', () => {
-    return expect(termToSignature(DF.blankNode('abc'), {}, DF.blankNode('def'))).toEqual('@blank');
+    expect(termToSignature(DF.blankNode('abc'), {}, DF.blankNode('def'))).toBe('@blank');
   });
 
   it('should be the hash for non-equal blank terms that are hashed yet', () => {
-    return expect(termToSignature(DF.blankNode('abc'), { '_:abc': 123 }, DF.blankNode('def')))
-      .toEqual('#3:123');
+    expect(termToSignature(DF.blankNode('abc'), { '_:abc': 123 }, DF.blankNode('def')))
+      .toBe('#3:123');
   });
 
   it('should be @self for equal quads', () => {
-    return expect(termToSignature(DF.quad(
+    expect(termToSignature(DF.quad(
       DF.namedNode('s'),
       DF.namedNode('p'),
       DF.blankNode('abc'),
@@ -1150,11 +1165,11 @@ describe('termToSignature', () => {
       DF.namedNode('p'),
       DF.blankNode('abc'),
       DF.namedNode('g'),
-    ))).toEqual('@self');
+    ))).toBe('@self');
   });
 
   it('should be the node string for non-equal quads with no blank nodes', () => {
-    return expect(termToSignature(DF.quad(
+    expect(termToSignature(DF.quad(
       DF.namedNode('s'),
       DF.namedNode('p'),
       DF.namedNode('o'),
@@ -1164,11 +1179,11 @@ describe('termToSignature', () => {
       DF.namedNode('p2'),
       DF.namedNode('o2'),
       DF.namedNode('g2'),
-    ))).toEqual('Q16:N1:sN1:pN1:oN1:g');
+    ))).toBe('Q16:N1:sN1:pN1:oN1:g');
   });
 
   it('should contain @blank for non-equal quads with blank nodes that are not hashed yet', () => {
-    return expect(termToSignature(DF.quad(
+    expect(termToSignature(DF.quad(
       DF.namedNode('s'),
       DF.namedNode('p'),
       DF.blankNode('abc'),
@@ -1178,11 +1193,11 @@ describe('termToSignature', () => {
       DF.namedNode('p2'),
       DF.namedNode('o2'),
       DF.namedNode('g2'),
-    ))).toEqual('Q18:N1:sN1:p@blankN1:g');
+    ))).toBe('Q18:N1:sN1:p@blankN1:g');
   });
 
   it('should contain be the hash for non-equal quads with blank nodes that are hashed yet', () => {
-    return expect(termToSignature(DF.quad(
+    expect(termToSignature(DF.quad(
       DF.namedNode('s'),
       DF.namedNode('p'),
       DF.blankNode('abc'),
@@ -1192,37 +1207,37 @@ describe('termToSignature', () => {
       DF.namedNode('p2'),
       DF.namedNode('o2'),
       DF.namedNode('g2'),
-    ))).toEqual('Q18:N1:sN1:p#3:123N1:g');
+    ))).toBe('Q18:N1:sN1:p#3:123N1:g');
   });
 });
 
 describe('isTermGrounded', () => {
   it('should be true for Named Nodes', () => {
-    return expect(isTermGrounded(DF.namedNode('abc'), {})).toBeTruthy();
+    expect(isTermGrounded(DF.namedNode('abc'), {})).toBeTruthy();
   });
 
   it('should be true for Literals', () => {
-    return expect(isTermGrounded(DF.literal('abc'), {})).toBeTruthy();
+    expect(isTermGrounded(DF.literal('abc'), {})).toBeTruthy();
   });
 
   it('should be true for Variables', () => {
-    return expect(isTermGrounded(DF.variable('abc'), {})).toBeTruthy();
+    expect(isTermGrounded(DF.variable('abc'), {})).toBeTruthy();
   });
 
   it('should be true for Default Graphs', () => {
-    return expect(isTermGrounded(DF.defaultGraph(), {})).toBeTruthy();
+    expect(isTermGrounded(DF.defaultGraph(), {})).toBeTruthy();
   });
 
   it('should be false for blank nodes that are not included in the hash', () => {
-    return expect(isTermGrounded(DF.blankNode('abc'), { xyz: 123 })).toBeFalsy();
+    expect(isTermGrounded(DF.blankNode('abc'), { xyz: 123 })).toBeFalsy();
   });
 
   it('should be true for blank nodes that are included in the hash', () => {
-    return expect(isTermGrounded(DF.blankNode('abc'), { '_:abc': 123 })).toBeTruthy();
+    expect(isTermGrounded(DF.blankNode('abc'), { '_:abc': 123 })).toBeTruthy();
   });
 
   it('should be true for nested quads without blank nodes', () => {
-    return expect(isTermGrounded(DF.quad(
+    expect(isTermGrounded(DF.quad(
       DF.quad(
         DF.namedNode('s'),
         DF.namedNode('p'),
@@ -1236,7 +1251,7 @@ describe('isTermGrounded', () => {
   });
 
   it('should be false for nested quads with a blank node not included in the hash', () => {
-    return expect(isTermGrounded(DF.quad(
+    expect(isTermGrounded(DF.quad(
       DF.quad(
         DF.namedNode('s'),
         DF.namedNode('p'),
@@ -1250,7 +1265,7 @@ describe('isTermGrounded', () => {
   });
 
   it('should be false for nested quads with multiple blank nodes not included in the hash', () => {
-    return expect(isTermGrounded(DF.quad(
+    expect(isTermGrounded(DF.quad(
       DF.quad(
         DF.namedNode('s'),
         DF.namedNode('p'),
@@ -1264,7 +1279,7 @@ describe('isTermGrounded', () => {
   });
 
   it('should be true for nested quads with a blank node included in the hash', () => {
-    return expect(isTermGrounded(DF.quad(
+    expect(isTermGrounded(DF.quad(
       DF.quad(
         DF.namedNode('s'),
         DF.namedNode('p'),
@@ -1278,7 +1293,7 @@ describe('isTermGrounded', () => {
   });
 
   it('should be true for nested quads with multiple blank nodes included in the hash', () => {
-    return expect(isTermGrounded(DF.quad(
+    expect(isTermGrounded(DF.quad(
       DF.quad(
         DF.namedNode('s'),
         DF.namedNode('p'),
@@ -1292,7 +1307,7 @@ describe('isTermGrounded', () => {
   });
 
   it('should be false for nested quads with multiple nested blank nodes not included in the hash', () => {
-    return expect(isTermGrounded(DF.quad(
+    expect(isTermGrounded(DF.quad(
       DF.quad(
         DF.namedNode('s'),
         DF.namedNode('p'),
@@ -1306,7 +1321,7 @@ describe('isTermGrounded', () => {
   });
 
   it('should be true for nested quads with multiple nested blank nodes included in the hash', () => {
-    return expect(isTermGrounded(DF.quad(
+    expect(isTermGrounded(DF.quad(
       DF.quad(
         DF.namedNode('s'),
         DF.namedNode('p'),
