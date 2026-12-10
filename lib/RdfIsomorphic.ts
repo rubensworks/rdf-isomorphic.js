@@ -1,5 +1,5 @@
 import * as RDF from "@rdfjs/types";
-import {quadToStringQuad, stringQuadToQuad, termToString} from "rdf-string";
+import {termToString} from "rdf-string";
 import {everyTerms, getBlankNodes, getTerms, someTerms, uniqTerms, getTermsNested} from "rdf-terms";
 
 // tslint:disable-next-line:no-var-requires
@@ -27,13 +27,13 @@ export function isomorphic<Q extends RDF.BaseQuad = RDF.Quad>(graphA: Q[], graph
 export function getBijection<Q extends RDF.BaseQuad = RDF.Quad>(graphA: Q[], graphB: Q[]): IBijection {
   // Check if all (non-blanknode-containing) quads in the two graphs are equal.
   // We do this by creating a hash-based index for both graphs.
-  const nonBlankIndexA: {[quad: string]: boolean} = indexGraph(getQuadsWithoutBlankNodes(graphA));
-  const nonBlankIndexB: {[quad: string]: boolean} = indexGraph(getQuadsWithoutBlankNodes(graphB));
+  const nonBlankIndexA: IGraphIndex<Q> = indexGraph(getQuadsWithoutBlankNodes(graphA));
+  const nonBlankIndexB: IGraphIndex<Q> = indexGraph(getQuadsWithoutBlankNodes(graphB));
   if (Object.keys(nonBlankIndexA).length !== Object.keys(nonBlankIndexB).length) {
     return null;
   }
   for (const key in nonBlankIndexA) {
-    if (nonBlankIndexA[key] !== nonBlankIndexB[key]) {
+    if (!(key in nonBlankIndexB)) {
       return null;
     }
   }
@@ -184,30 +184,47 @@ export function getQuadsWithoutBlankNodes<Q extends RDF.BaseQuad = RDF.Quad>(gra
 }
 
 /**
- * Create a hash-based index of the given graph.
- * @param {Quad[]} graph An array of quads, the order does not matter.
- * @return {{[p: string]: boolean}} A hash-based datastructure representing the graph.
+ * Convert the given term to a string key that, unlike termToString, distinguishes the empty IRI from the default graph.
+ * @param {Term} term A term.
+ * @return {string} The term's key, with IRIs wrapped in angle brackets.
  */
-export function indexGraph<Q extends RDF.BaseQuad = RDF.Quad>(graph: Q[]): {[quad: string]: boolean} {
-  const index: {[quad: string]: boolean} = {};
+export function termToKey(term: RDF.Term): string {
+  return term.termType === 'NamedNode' ? `<${term.value}>` : termToString(term);
+}
+
+/**
+ * Convert the given quad to a string key that is unique for each distinct quad.
+ * @param {Quad} quad A quad.
+ * @return {string} The quad's key.
+ */
+export function quadToKey<Q extends RDF.BaseQuad = RDF.Quad>(quad: Q): string {
+  return JSON.stringify(getTerms(quad).map(termToKey));
+}
+
+/**
+ * Create a hash-based index of the given graph, mapping each quad's key to the quad.
+ * @param {Quad[]} graph An array of quads, the order does not matter.
+ * @return {IGraphIndex} A hash-based datastructure representing the graph.
+ */
+export function indexGraph<Q extends RDF.BaseQuad = RDF.Quad>(graph: Q[]): IGraphIndex<Q> {
+  const index: IGraphIndex<Q> = {};
   for (const quad of graph) {
-    index[JSON.stringify(quadToStringQuad(quad))] = true;
+    index[quadToKey(quad)] = quad;
   }
   return index;
 }
 
 /**
  * Create a graph from the given hash-based index.
- * @param {{[p: string]: boolean}} indexedGraph A hash-based datastructure representing the graph.
+ * @param {IGraphIndex} indexedGraph A hash-based datastructure representing the graph.
  * @return {Quad[]} An array of quads, the order does not matter.
  */
-export function deindexGraph<Q extends RDF.BaseQuad = RDF.Quad>(indexedGraph: {[quad: string]: boolean}): Q[] {
-  return Object.keys(indexedGraph).map((str) => stringQuadToQuad(JSON.parse(str)));
+export function deindexGraph<Q extends RDF.BaseQuad = RDF.Quad>(indexedGraph: IGraphIndex<Q>): Q[] {
+  return Object.keys(indexedGraph).map((quadKey) => indexedGraph[quadKey]);
 }
 
 /**
  * Unique-ify the given RDF graph based on strict equality.
- * The output graph will consist of new quad and term instances.
  * @param {Quad[]} graph An input graph.
  * @return {Quad[]} The input graph without duplicates.
  */
@@ -347,7 +364,7 @@ export function termToSignature(term: RDF.Term, hashes: ITermHash, target: RDF.T
   } else if (term.termType === 'Quad') {
     return `<${quadToSignature(term, hashes, target)}>`;
   } else {
-    return termToString(term);
+    return termToKey(term);
   }
 }
 
@@ -370,6 +387,10 @@ export function isTermGrounded(term: RDF.Term, hashes: ITermHash): boolean {
 
 export interface ITermHash {
   [term: string]: number;
+}
+
+export interface IGraphIndex<Q extends RDF.BaseQuad = RDF.Quad> {
+  [quadKey: string]: Q;
 }
 
 export interface IBijection {
