@@ -299,7 +299,7 @@ export function hashTerms<Q extends RDF.BaseQuad = RDF.Quad>(quads: Q[], terms: 
  * Signatures are made up of grounded terms in quads that are associated with a term,
  * i.e., everything except for ungrounded blank nodes.
  * The hash is created by hashing a sorted list of each quad's signature,
- * where each quad signature is a concatenation of the signature of all grounded terms.
+ * where each quad signature is a JSON array of the signatures of its terms.
  *
  * Terms are considered grounded if they are a member in the given hash AND if they are not the given term.
  *
@@ -337,14 +337,14 @@ export function hashNumber(data: string): number {
 }
 
 /**
- * Convert the given quad to a string signature so that it can be used in the hash structure.
+ * Convert the given quad to a JSON array of term signatures, so that it can be used in the hash structure.
  * @param {Quad} quad A quad.
  * @param {ITermHash} hashes A grounded term hash object.
  * @param {Term} term A target term to compare with.
  * @return {string} A string signature.
  */
 export function quadToSignature<Q extends RDF.BaseQuad = RDF.Quad>(quad: Q, hashes: ITermHash, term: RDF.Term) {
-  return getTerms(quad).map((quadTerm: RDF.Term) => termToSignature(quadTerm, hashes, term)).join('|');
+  return JSON.stringify(getTerms(quad).map((quadTerm: RDF.Term) => termToSignature(quadTerm, hashes, term)));
 }
 
 /**
@@ -360,7 +360,7 @@ export function termToSignature(term: RDF.Term, hashes: ITermHash, target: RDF.T
   } else if (term.termType === 'BlankNode') {
     return hashes[termToString(term)]?.toString() || '@blank';
   } else if (term.termType === 'Quad') {
-    return `<${quadToSignature(term, hashes, target)}>`;
+    return quadToSignature(term, hashes, target);
   } else {
     return termToKey(term);
   }

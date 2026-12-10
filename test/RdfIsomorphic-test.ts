@@ -174,6 +174,17 @@ describe('isomorphic', () => {
     });
   });
 
+  describe('for literals that contain signature syntax', () => {
+    it('should not be isomorphic for one quad whose literal spells out two quad signatures', () => {
+      const graphA = [
+        DF.quad(DF.blankNode('x'), DF.namedNode('p'), DF.literal('a')),
+        DF.quad(DF.blankNode('x'), DF.namedNode('p'), DF.literal('b')),
+      ];
+      const graphB = [ DF.quad(DF.blankNode('y'), DF.namedNode('p'), DF.literal('a"|@self|<p>|"b')) ];
+      return expect(isomorphic(graphA, graphB)).toBe(false);
+    });
+  });
+
   describe('for the empty IRI and the default graph', () => {
     const emptyIri = DF.namedNode('');
 
@@ -697,10 +708,10 @@ describe('hashTerms', () => {
       DF.blankNode('abc'),
     ], {})).toEqual([
       {
-        '_:abc': hashNumber('@self|@self|@self|'),
+        '_:abc': hashNumber(JSON.stringify([ '@self', '@self', '@self', '' ])),
       },
       {
-        '_:abc': hashNumber('@self|@self|@self|'),
+        '_:abc': hashNumber(JSON.stringify([ '@self', '@self', '@self', '' ])),
       },
     ]);
   });
@@ -721,10 +732,10 @@ describe('hashTerms', () => {
       DF.blankNode('abc'),
     ], {})).toEqual([
       {
-        '_:abc': hashNumber('@self|<def1>|<ghi2>|@self|<def2>|<ghi2>|'),
+        '_:abc': hashNumber(JSON.stringify([ '@self', '<def1>', '<ghi2>', '' ]) + JSON.stringify([ '@self', '<def2>', '<ghi2>', '' ])),
       },
       {
-        '_:abc': hashNumber('@self|<def1>|<ghi2>|@self|<def2>|<ghi2>|'),
+        '_:abc': hashNumber(JSON.stringify([ '@self', '<def1>', '<ghi2>', '' ]) + JSON.stringify([ '@self', '<def2>', '<ghi2>', '' ])),
       },
     ]);
   });
@@ -745,10 +756,10 @@ describe('hashTerms', () => {
       DF.blankNode('abc1'),
     ], {})).toEqual([
       {
-        '_:abc1': hashNumber('@self|<def1>|<ghi2>|'),
+        '_:abc1': hashNumber(JSON.stringify([ '@self', '<def1>', '<ghi2>', '' ])),
       },
       {
-        '_:abc1': hashNumber('@self|<def1>|<ghi2>|'),
+        '_:abc1': hashNumber(JSON.stringify([ '@self', '<def1>', '<ghi2>', '' ])),
       },
     ]);
   });
@@ -777,10 +788,10 @@ describe('hashTerms', () => {
       DF.blankNode('abc'),
     ], {})).toEqual([
       {
-        '_:abc': hashNumber('<@self|<def1>|<ghi2>|>|<def>|<ghi>|<@self|<def2>|<ghi2>|>|<def>|<ghi>|'),
+        '_:abc': hashNumber(JSON.stringify([ JSON.stringify([ '@self', '<def1>', '<ghi2>', '' ]), '<def>', '<ghi>', '' ]) + JSON.stringify([ JSON.stringify([ '@self', '<def2>', '<ghi2>', '' ]), '<def>', '<ghi>', '' ])),
       },
       {
-        '_:abc': hashNumber('<@self|<def1>|<ghi2>|>|<def>|<ghi>|<@self|<def2>|<ghi2>|>|<def>|<ghi>|'),
+        '_:abc': hashNumber(JSON.stringify([ JSON.stringify([ '@self', '<def1>', '<ghi2>', '' ]), '<def>', '<ghi>', '' ]) + JSON.stringify([ JSON.stringify([ '@self', '<def2>', '<ghi2>', '' ]), '<def>', '<ghi>', '' ])),
       },
     ]);
   });
@@ -809,10 +820,10 @@ describe('hashTerms', () => {
       DF.blankNode('abc1'),
     ], {})).toEqual([
       {
-        '_:abc1': hashNumber('<@self|<def1>|<ghi2>|>|<def>|<ghi>|'),
+        '_:abc1': hashNumber(JSON.stringify([ JSON.stringify([ '@self', '<def1>', '<ghi2>', '' ]), '<def>', '<ghi>', '' ])),
       },
       {
-        '_:abc1': hashNumber('<@self|<def1>|<ghi2>|>|<def>|<ghi>|'),
+        '_:abc1': hashNumber(JSON.stringify([ JSON.stringify([ '@self', '<def1>', '<ghi2>', '' ]), '<def>', '<ghi>', '' ])),
       },
     ]);
   });
@@ -836,7 +847,7 @@ describe('hashTerm', () => {
         DF.namedNode('abc'),
         DF.namedNode('abc'),
       ),
-    ], {})).toEqual([true, hashNumber('@self|@self|@self|')]);
+    ], {})).toEqual([true, hashNumber(JSON.stringify([ '@self', '@self', '@self', '' ]))]);
   });
 
   it('should create grounded hashes for a single quad with different terms', () => {
@@ -846,7 +857,7 @@ describe('hashTerm', () => {
         DF.namedNode('def'),
         DF.namedNode('ghi'),
       ),
-    ], {})).toEqual([true, hashNumber('@self|<def>|<ghi>|')]);
+    ], {})).toEqual([true, hashNumber(JSON.stringify([ '@self', '<def>', '<ghi>', '' ]))]);
   });
 
   it('should create grounded hashes for a single quad that has the a blank node that is not hashed', () => {
@@ -856,7 +867,7 @@ describe('hashTerm', () => {
         DF.namedNode('def'),
         DF.namedNode('ghi'),
       ),
-    ], {})).toEqual([true, hashNumber('@self|<def>|<ghi>|')]);
+    ], {})).toEqual([true, hashNumber(JSON.stringify([ '@self', '<def>', '<ghi>', '' ]))]);
   });
 
   it('should create grounded hashes for a single quad with an external blank node', () => {
@@ -877,7 +888,7 @@ describe('hashTerm', () => {
         DF.blankNode('def'),
         DF.namedNode('ghi'),
       ),
-    ], {})).toEqual([false, hashNumber('@self|@blank|<ghi>|')]);
+    ], {})).toEqual([false, hashNumber(JSON.stringify([ '@self', '@blank', '<ghi>', '' ]))]);
   });
 
   it('should create ungrounded hashes for a two quads with the same blank node that is not hashed but also ' +
@@ -893,7 +904,7 @@ describe('hashTerm', () => {
         DF.blankNode('def2'),
         DF.namedNode('ghi2'),
       ),
-    ], {})).toEqual([false, hashNumber('@self|@blank|<ghi1>|@self|@blank|<ghi2>|')]);
+    ], {})).toEqual([false, hashNumber(JSON.stringify([ '@self', '@blank', '<ghi1>', '' ]) + JSON.stringify([ '@self', '@blank', '<ghi2>', '' ]))]);
   });
 
   it('should create ungrounded hashes for a two quads, one with the same blank node, and one with another ' +
@@ -909,7 +920,7 @@ describe('hashTerm', () => {
         DF.blankNode('def2'),
         DF.namedNode('ghi2'),
       ),
-    ], {})).toEqual([false, hashNumber('@self|@blank|<ghi1>|')]);
+    ], {})).toEqual([false, hashNumber(JSON.stringify([ '@self', '@blank', '<ghi1>', '' ]))]);
   });
 
   it('should create grounded hashes for a single quad with the blank node that is not hashed but also ' +
@@ -920,7 +931,7 @@ describe('hashTerm', () => {
         DF.blankNode('def'),
         DF.namedNode('ghi'),
       ),
-    ], { '_:def': 123 })).toEqual([true, hashNumber('@self|123|<ghi>|')]);
+    ], { '_:def': 123 })).toEqual([true, hashNumber(JSON.stringify([ '@self', '123', '<ghi>', '' ]))]);
   });
 
   it('should create grounded hashes for a single quad2 with the blank node that is not hashed but also ' +
@@ -931,7 +942,7 @@ describe('hashTerm', () => {
         DF.blankNode('def'),
         DF.namedNode('ghi'),
       ),
-    ], { '_:abc': 123 })).toEqual([true, hashNumber('123|@self|<ghi>|')]);
+    ], { '_:abc': 123 })).toEqual([true, hashNumber(JSON.stringify([ '123', '@self', '<ghi>', '' ]))]);
   });
 
   it('should return an empty hash for an unrelated nested quad', () => {
@@ -959,7 +970,7 @@ describe('hashTerm', () => {
         DF.namedNode('abc'),
         DF.namedNode('abc'),
       ),
-    ], {})).toEqual([true, hashNumber('<@self|@self|@self|>|@self|@self|')]);
+    ], {})).toEqual([true, hashNumber(JSON.stringify([ JSON.stringify([ '@self', '@self', '@self', '' ]), '@self', '@self', '' ]))]);
   });
 
   it('should create grounded hashes for a single nested quad with different terms', () => {
@@ -973,7 +984,7 @@ describe('hashTerm', () => {
         DF.namedNode('abc'),
         DF.namedNode('abc'),
       ),
-    ], {})).toEqual([true, hashNumber('<@self|<def>|<ghi>|>|@self|@self|')]);
+    ], {})).toEqual([true, hashNumber(JSON.stringify([ JSON.stringify([ '@self', '<def>', '<ghi>', '' ]), '@self', '@self', '' ]))]);
   });
 
   it('should create grounded hashes for a single nested quad that has the blank node that is not hashed', () => {
@@ -987,7 +998,7 @@ describe('hashTerm', () => {
         DF.blankNode('abc'),
         DF.blankNode('abc'),
       ),
-    ], {})).toEqual([true, hashNumber('<@self|<def>|<ghi>|>|@self|@self|')]);
+    ], {})).toEqual([true, hashNumber(JSON.stringify([ JSON.stringify([ '@self', '<def>', '<ghi>', '' ]), '@self', '@self', '' ]))]);
   });
 
   it('should create grounded hashes for a single nested quad that has the blank node (only in nested) that is not hashed', () => {
@@ -1001,7 +1012,7 @@ describe('hashTerm', () => {
         DF.namedNode('def'),
         DF.namedNode('ghi'),
       ),
-    ], {})).toEqual([true, hashNumber('<@self|<def>|<ghi>|>|<def>|<ghi>|')]);
+    ], {})).toEqual([true, hashNumber(JSON.stringify([ JSON.stringify([ '@self', '<def>', '<ghi>', '' ]), '<def>', '<ghi>', '' ]))]);
   });
 
   it('should create ungrounded hashes for a single nested quad with the blank node that is not hashed but also ' +
@@ -1016,7 +1027,7 @@ describe('hashTerm', () => {
         DF.namedNode('def'),
         DF.namedNode('ghi'),
       ),
-    ], {})).toEqual([false, hashNumber('<@self|@blank|<ghi>|>|<def>|<ghi>|')]);
+    ], {})).toEqual([false, hashNumber(JSON.stringify([ JSON.stringify([ '@self', '@blank', '<ghi>', '' ]), '<def>', '<ghi>', '' ]))]);
   });
 
   it('should create ungrounded hashes for a two nested quads with the same blank node that is not hashed but also ' +
@@ -1040,7 +1051,7 @@ describe('hashTerm', () => {
         DF.namedNode('def'),
         DF.namedNode('ghi'),
       ),
-    ], {})).toEqual([false, hashNumber('<@self|@blank|<ghi1>|>|<def>|<ghi>|<@self|@blank|<ghi2>|>|<def>|<ghi>|')]);
+    ], {})).toEqual([false, hashNumber(JSON.stringify([ JSON.stringify([ '@self', '@blank', '<ghi1>', '' ]), '<def>', '<ghi>', '' ]) + JSON.stringify([ JSON.stringify([ '@self', '@blank', '<ghi2>', '' ]), '<def>', '<ghi>', '' ]))]);
   });
 
   it('should create ungrounded hashes for a two nested quads, one with the same blank node, and one with another ' +
@@ -1064,7 +1075,7 @@ describe('hashTerm', () => {
         DF.namedNode('def'),
         DF.namedNode('ghi'),
       ),
-    ], {})).toEqual([false, hashNumber('<@self|@blank|<ghi1>|>|<def>|<ghi>|')]);
+    ], {})).toEqual([false, hashNumber(JSON.stringify([ JSON.stringify([ '@self', '@blank', '<ghi1>', '' ]), '<def>', '<ghi>', '' ]))]);
   });
 
   it('should create grounded hashes for a single nested quad with the blank node that is not hashed but also ' +
@@ -1079,7 +1090,7 @@ describe('hashTerm', () => {
         DF.namedNode('def'),
         DF.namedNode('ghi'),
       ),
-    ], { '_:def': 123 })).toEqual([true, hashNumber('<@self|123|<ghi>|>|<def>|<ghi>|')]);
+    ], { '_:def': 123 })).toEqual([true, hashNumber(JSON.stringify([ JSON.stringify([ '@self', '123', '<ghi>', '' ]), '<def>', '<ghi>', '' ]))]);
   });
 
   it('should create grounded hashes for a single nested quad2 with the blank node that is not hashed but also ' +
@@ -1094,7 +1105,7 @@ describe('hashTerm', () => {
         DF.namedNode('def'),
         DF.namedNode('ghi'),
       ),
-    ], { '_:abc': 123 })).toEqual([true, hashNumber('<123|@self|<ghi>|>|<def>|<ghi>|')]);
+    ], { '_:abc': 123 })).toEqual([true, hashNumber(JSON.stringify([ JSON.stringify([ '123', '@self', '<ghi>', '' ]), '<def>', '<ghi>', '' ]))]);
   });
 });
 
@@ -1111,7 +1122,7 @@ describe('quadToSignature', () => {
       DF.namedNode('pred'),
       DF.blankNode('abc'),
       DF.defaultGraph(),
-    ), { '_:abc': 123 }, DF.namedNode('abc'))).toEqual('@self|<pred>|123|');
+    ), { '_:abc': 123 }, DF.namedNode('abc'))).toEqual(JSON.stringify([ '@self', '<pred>', '123', '' ]));
   });
 });
 
@@ -1162,7 +1173,7 @@ describe('termToSignature', () => {
       DF.namedNode('p2'),
       DF.namedNode('o2'),
       DF.namedNode('g2'),
-    ))).toEqual('<<s>|<p>|<o>|<g>>');
+    ))).toEqual(JSON.stringify([ '<s>', '<p>', '<o>', '<g>' ]));
   });
 
   it('should contain @blank for non-equal quads with blank nodes that are not hashed yet', () => {
@@ -1176,7 +1187,7 @@ describe('termToSignature', () => {
       DF.namedNode('p2'),
       DF.namedNode('o2'),
       DF.namedNode('g2'),
-    ))).toEqual('<<s>|<p>|@blank|<g>>');
+    ))).toEqual(JSON.stringify([ '<s>', '<p>', '@blank', '<g>' ]));
   });
 
   it('should contain be the hash for non-equal quads with blank nodes that are hashed yet', () => {
@@ -1190,7 +1201,7 @@ describe('termToSignature', () => {
       DF.namedNode('p2'),
       DF.namedNode('o2'),
       DF.namedNode('g2'),
-    ))).toEqual('<<s>|<p>|123|<g>>');
+    ))).toEqual(JSON.stringify([ '<s>', '<p>', '123', '<g>' ]));
   });
 });
 
