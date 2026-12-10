@@ -184,19 +184,16 @@ export function getQuadsWithoutBlankNodes<Q extends RDF.BaseQuad = RDF.Quad>(gra
 }
 
 /**
- * Convert the given term to a string key that, unlike termToString, is distinct for distinct terms with valid IRIs.
- * @param {Term} term A term.
- * @return {string} The term's key, with IRIs wrapped in angle brackets and quads as JSON arrays of term keys.
+ * Convert the given terms to a key that, unlike termToString, is unique for each sequence of terms with valid IRIs.
+ * @param {Term[]} terms The terms.
+ * @return {string} Each term's type initial, length, `:` and string, with quoted triples nested.
  */
-export function termToKey(term: RDF.Term): string {
-  switch (term.termType) {
-  case 'NamedNode':
-    return `<${term.value}>`;
-  case 'Quad':
-    return JSON.stringify(getTerms(term).map(termToKey));
-  default:
-    return termToString(term);
-  }
+export function termsToKey(terms: RDF.Term[]): string {
+  // Joining creates a flat string, whereas concatenating would retain references to every term string.
+  return terms.map((term: RDF.Term) => {
+    const termString: string = term.termType === 'Quad' ? termsToKey(getTerms(term)) : termToString(term);
+    return `${term.termType[0]}${termString.length}:${termString}`;
+  }).join('');
 }
 
 /**
@@ -207,7 +204,7 @@ export function termToKey(term: RDF.Term): string {
 export function indexGraph<Q extends RDF.BaseQuad = RDF.Quad>(graph: Q[]): IGraphIndex<Q> {
   const index: IGraphIndex<Q> = {};
   for (const quad of graph) {
-    index[termToKey(quad)] = quad;
+    index[termsToKey(getTerms(quad))] = quad;
   }
   return index;
 }
@@ -299,7 +296,7 @@ export function hashTerms<Q extends RDF.BaseQuad = RDF.Quad>(quads: Q[], terms: 
  * Signatures are made up of grounded terms in quads that are associated with a term,
  * i.e., everything except for ungrounded blank nodes.
  * The hash is created by hashing a sorted list of each quad's signature,
- * where each quad signature is a JSON array of the signatures of its terms.
+ * where each quad signature is a concatenation of the length-prefixed signatures of its terms.
  *
  * Terms are considered grounded if they are a member in the given hash AND if they are not the given term.
  *
@@ -337,14 +334,17 @@ export function hashNumber(data: string): number {
 }
 
 /**
- * Convert the given quad to a JSON array of term signatures, so that it can be used in the hash structure.
+ * Convert the given quad to a string signature of length-prefixed term signatures, for use in the hash structure.
  * @param {Quad} quad A quad.
  * @param {ITermHash} hashes A grounded term hash object.
  * @param {Term} term A target term to compare with.
  * @return {string} A string signature.
  */
 export function quadToSignature<Q extends RDF.BaseQuad = RDF.Quad>(quad: Q, hashes: ITermHash, term: RDF.Term) {
-  return JSON.stringify(getTerms(quad).map((quadTerm: RDF.Term) => termToSignature(quadTerm, hashes, term)));
+  return getTerms(quad).map((quadTerm: RDF.Term) => {
+    const termSignature: string = termToSignature(quadTerm, hashes, term);
+    return `${termSignature.length}:${termSignature}`;
+  }).join('');
 }
 
 /**
@@ -362,7 +362,7 @@ export function termToSignature(term: RDF.Term, hashes: ITermHash, target: RDF.T
   } else if (term.termType === 'Quad') {
     return quadToSignature(term, hashes, target);
   } else {
-    return termToKey(term);
+    return termsToKey([ term ]);
   }
 }
 
