@@ -1,7 +1,10 @@
 import type * as RDF from '@rdfjs/types';
 import murmurHash3 from 'imurmurhash';
+import { DataFactory } from 'rdf-data-factory';
 import { termToString } from 'rdf-string';
 import { everyTerms, getBlankNodes, getTerms, someTerms, uniqTerms, getTermsNested } from 'rdf-terms';
+
+const DF = new DataFactory<RDF.BaseQuad>();
 
 /**
  * Determines if the two given graphs are isomorphic.
@@ -25,13 +28,13 @@ export function isomorphic<TQ extends RDF.BaseQuad = RDF.Quad>(graphA: TQ[], gra
 export function getBijection<TQ extends RDF.BaseQuad = RDF.Quad>(graphA: TQ[], graphB: TQ[]): IBijection | null {
   // Check if all (non-blanknode-containing) quads in the two graphs are equal.
   // We do this by creating a hash-based index for both graphs.
-  const nonBlankIndexA: IGraphIndex<TQ> = indexGraph(getQuadsWithoutBlankNodes(graphA));
-  const nonBlankIndexB: IGraphIndex<TQ> = indexGraph(getQuadsWithoutBlankNodes(graphB));
+  const nonBlankIndexA: Record<string, boolean> = indexGraph(getQuadsWithoutBlankNodes(graphA));
+  const nonBlankIndexB: Record<string, boolean> = indexGraph(getQuadsWithoutBlankNodes(graphB));
   if (Object.keys(nonBlankIndexA).length !== Object.keys(nonBlankIndexB).length) {
     return null;
   }
   for (const key in nonBlankIndexA) {
-    if (!(key in nonBlankIndexB)) {
+    if (nonBlankIndexA[key] !== nonBlankIndexB[key]) {
       return null;
     }
   }
@@ -208,29 +211,93 @@ export function termToKey(term: RDF.Term): string {
 }
 
 /**
- * Create a hash-based index of the given graph, mapping each quad's key to the quad.
- * @param {Quad[]} graph An array of quads, the order does not matter.
- * @return {IGraphIndex} A hash-based datastructure representing the graph.
+ * Convert the given key back to a term.
+ * @param {string} key A key created by termToKey.
+ * @return {Term} The term the key was created from.
  */
-export function indexGraph<TQ extends RDF.BaseQuad = RDF.Quad>(graph: TQ[]): IGraphIndex<TQ> {
-  const index: IGraphIndex<TQ> = {};
+export function keyToTerm(key: string): RDF.Term {
+  return readKey(key, 0)[0];
+}
+
+/**
+ * Read the key that starts at the given position.
+ * @param {string} key A string containing a key created by termToKey.
+ * @param {number} start The position of the key's type initial.
+ * @return {[Term, number]} The term of the key and the position right after the key.
+ */
+function readKey(key: string, start: number): [RDF.Term, number] {
+  const colon = key.indexOf(':', start);
+  const end = colon + 1 + Number.parseInt(key.slice(start + 1, colon), 10);
+  const value = key.slice(colon + 1, end);
+  switch (key[start]) {
+    case 'N':
+      return [ DF.namedNode(value), end ];
+    case 'B':
+      return [ DF.blankNode(value.slice(2)), end ];
+    case 'L':
+      return [ stringToLiteral(value), end ];
+    case 'V':
+      return [ DF.variable(value.slice(1)), end ];
+    case 'D':
+      return [ DF.defaultGraph(), end ];
+    default: {
+      const terms: RDF.Term[] = [];
+      for (let position = colon + 1; position < end;) {
+        const [ term, next ] = readKey(key, position);
+        terms.push(term);
+        position = next;
+      }
+      return [ DF.quad(terms[0], terms[1], terms[2], terms[3]), end ];
+    }
+  }
+}
+
+/**
+ * Convert the termToString representation of a literal back to a literal.
+ * Unlike rdf-string's stringToTerm, this does not fail on values containing `--`.
+ * @param {string} value A literal string created by termToString.
+ * @return {Literal} The literal.
+ */
+function stringToLiteral(value: string): RDF.Literal {
+  // Valid datatype IRIs and language tags contain no quotes, so the last quote closes the value.
+  const quote = value.lastIndexOf('"');
+  const lexical = value.slice(1, quote);
+  const suffix = value.slice(quote + 1);
+  if (suffix.startsWith('^^')) {
+    return DF.literal(lexical, DF.namedNode(suffix.slice(2)));
+  }
+  if (suffix.startsWith('@')) {
+    const [ language, direction ] = suffix.slice(1).split('--');
+    return DF.literal(lexical, direction ? { language, direction: <'ltr' | 'rtl'> direction } : language);
+  }
+  return DF.literal(lexical);
+}
+
+/**
+ * Create a hash-based index of the given graph.
+ * @param {Quad[]} graph An array of quads, the order does not matter.
+ * @return {{[p: string]: boolean}} A hash-based datastructure representing the graph.
+ */
+export function indexGraph<TQ extends RDF.BaseQuad = RDF.Quad>(graph: TQ[]): Record<string, boolean> {
+  const index: Record<string, boolean> = {};
   for (const quad of graph) {
-    index[termToKey(quad)] = quad;
+    index[termToKey(quad)] = true;
   }
   return index;
 }
 
 /**
  * Create a graph from the given hash-based index.
- * @param {IGraphIndex} indexedGraph A hash-based datastructure representing the graph.
+ * @param {{[p: string]: boolean}} indexedGraph A hash-based datastructure representing the graph.
  * @return {Quad[]} An array of quads, the order does not matter.
  */
-export function deindexGraph<TQ extends RDF.BaseQuad = RDF.Quad>(indexedGraph: IGraphIndex<TQ>): TQ[] {
-  return Object.values(indexedGraph);
+export function deindexGraph<TQ extends RDF.BaseQuad = RDF.Quad>(indexedGraph: Record<string, boolean>): TQ[] {
+  return Object.keys(indexedGraph).map(key => <TQ> keyToTerm(key));
 }
 
 /**
  * Unique-ify the given RDF graph based on strict equality.
+ * The output graph will consist of new quad and term instances.
  * @param {Quad[]} graph An input graph.
  * @return {Quad[]} The input graph without duplicates.
  */
@@ -401,7 +468,5 @@ export function isTermGrounded(term: RDF.Term, hashes: ITermHash): boolean {
 }
 
 export type ITermHash = Record<string, number>;
-
-export type IGraphIndex<TQ extends RDF.BaseQuad = RDF.Quad> = Record<string, TQ>;
 
 export type IBijection = Record<string, string>;

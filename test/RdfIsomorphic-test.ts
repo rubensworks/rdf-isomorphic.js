@@ -16,6 +16,7 @@ import {
   indexGraph,
   isomorphic,
   isTermGrounded,
+  keyToTerm,
   quadToSignature,
   hashNumber,
   termToKey,
@@ -190,6 +191,14 @@ describe('isomorphic', () => {
       ];
       const graphB = [ DF.quad(DF.blankNode('y'), DF.namedNode('p'), DF.literal('a"|@self|<p>|"b')) ];
       expect(isomorphic(graphA, graphB)).toBe(false);
+    });
+  });
+
+  describe('for literals containing --', () => {
+    it('should be isomorphic for blank quads with the same literal', () => {
+      const graphA = [ DF.quad(DF.blankNode('a'), DF.namedNode('p'), DF.literal('a--b')) ];
+      const graphB = [ DF.quad(DF.blankNode('b'), DF.namedNode('p'), DF.literal('a--b')) ];
+      expect(isomorphic(graphA, graphB)).toBe(true);
     });
   });
 
@@ -495,12 +504,39 @@ describe('termToKey', () => {
   });
 });
 
+describe('keyToTerm', () => {
+  it.each([
+    [ 'an IRI', DF.namedNode('s') ],
+    [ 'the empty IRI', DF.namedNode('') ],
+    [ 'an IRI that looks like a variable', DF.namedNode('?x') ],
+    [ 'a blank node', DF.blankNode('b') ],
+    [ 'a variable', DF.variable('x') ],
+    [ 'the default graph', DF.defaultGraph() ],
+    [ 'a plain literal', DF.literal('') ],
+    [ 'a literal with quotes and colons', DF.literal('a"b:"c') ],
+    [ 'a literal with --', DF.literal('a--b') ],
+    [ 'a literal that ends like a language tag', DF.literal('a"@en') ],
+    [ 'a typed literal', DF.literal('a"^^b', DF.namedNode('dt')) ],
+    [ 'a language-tagged literal', DF.literal('a--b', 'en-us') ],
+    [ 'a directional language-tagged literal', DF.literal('a', { language: 'en', direction: 'rtl' }) ],
+    [ 'a quad in a named graph', DF.quad(DF.namedNode('s'), DF.namedNode('p'), DF.literal('o'), DF.namedNode('g')) ],
+    [ 'a quad in the empty IRI', DF.quad(DF.namedNode('s'), DF.namedNode('p'), DF.namedNode('o'), DF.namedNode('')) ],
+    [ 'a nested quad', DF.quad(
+      DF.quad(DF.blankNode('s'), DF.namedNode('p'), DF.variable('o')),
+      DF.namedNode('p'),
+      DF.quad(DF.namedNode('?o'), DF.namedNode('p'), DF.literal('o')),
+    ) ],
+  ])('should invert termToKey for %s', (_, term) => {
+    expect(keyToTerm(termToKey(term))).toEqual(term);
+  });
+});
+
 describe('indexGraph and deindexGraph', () => {
   const quad1 = DF.quad(DF.namedNode('s1'), DF.namedNode('p1'), DF.namedNode('o1'), DF.namedNode('g1'));
   const quad2 = DF.quad(DF.namedNode('s2'), DF.namedNode('p2'), DF.namedNode('o2'), DF.namedNode('g2'));
   const index = {
-    'Q20:N2:s1N2:p1N2:o1N2:g1': quad1,
-    'Q20:N2:s2N2:p2N2:o2N2:g2': quad2,
+    'Q20:N2:s1N2:p1N2:o1N2:g1': true,
+    'Q20:N2:s2N2:p2N2:o2N2:g2': true,
   };
 
   it('should index an empty graph', () => {
