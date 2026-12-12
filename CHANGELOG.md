@@ -1,6 +1,12 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+<a name="v2.0.2"></a>
+## [v2.0.2](https://github.com/rubensworks/rdf-isomorphic.js/compare/v2.0.1...v2.0.2) - 2026-12-12
+
+### Fixed
+* [Fix ambiguity in term and quad signature keys (#50)](https://github.com/rubensworks/rdf-isomorphic.js/commit/51a8ded14ed911785aea1fc62981645ba9ccaf58)
+
 <a name="v2.0.1"></a>
 ## [v2.0.1](https://github.com/rubensworks/rdf-isomorphic.js/compare/v2.0.0...v2.0.1) - 2025-01-30
 
