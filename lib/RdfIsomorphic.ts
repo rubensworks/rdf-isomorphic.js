@@ -1,8 +1,10 @@
 import type * as RDF from '@rdfjs/types';
 import murmurHash3 from 'imurmurhash';
-import type { IStringQuad } from 'rdf-string';
-import { quadToStringQuad, stringQuadToQuad, termToString } from 'rdf-string';
+import { DataFactory } from 'rdf-data-factory';
+import { termToString } from 'rdf-string';
 import { everyTerms, getBlankNodes, getTerms, someTerms, uniqTerms, getTermsNested } from 'rdf-terms';
+
+const DF = new DataFactory<RDF.BaseQuad>();
 
 /**
  * Determines if the two given graphs are isomorphic.
@@ -187,6 +189,91 @@ export function getQuadsWithoutBlankNodes<TQ extends RDF.BaseQuad = RDF.Quad>(gr
 }
 
 /**
+ * Prefix the given string with a tag and its length, so that concatenations of such strings are unambiguous.
+ * @param {string} tag A tag identifying what the string encodes.
+ * @param {string} value The string to prefix.
+ * @return {string} The tag, the string's length, `:` and the string.
+ */
+function toLengthPrefixed(tag: string, value: string): string {
+  return `${tag}${value.length}:${value}`;
+}
+
+/**
+ * Convert the given term to a key that, unlike termToString, is unique for each term with valid IRIs.
+ * @param {Term} term A term.
+ * @return {string} The term's type initial, length, `:` and string, with the keys of quoted triples nested.
+ */
+export function termToKey(term: RDF.Term): string {
+  return toLengthPrefixed(
+    term.termType[0],
+    term.termType === 'Quad' ? getTerms(term).map(termToKey).join('') : termToString(term),
+  );
+}
+
+/**
+ * Convert the given key back to a term.
+ * @param {string} key A key created by termToKey.
+ * @return {Term} The term the key was created from.
+ */
+export function keyToTerm(key: string): RDF.Term {
+  return readKey(key, 0)[0];
+}
+
+/**
+ * Read the key that starts at the given position.
+ * @param {string} key A string containing a key created by termToKey.
+ * @param {number} start The position of the key's type initial.
+ * @return {[Term, number]} The term of the key and the position right after the key.
+ */
+function readKey(key: string, start: number): [RDF.Term, number] {
+  const colon = key.indexOf(':', start);
+  const end = colon + 1 + Number.parseInt(key.slice(start + 1, colon), 10);
+  const value = key.slice(colon + 1, end);
+  switch (key[start]) {
+    case 'N':
+      return [ DF.namedNode(value), end ];
+    case 'B':
+      return [ DF.blankNode(value.slice(2)), end ];
+    case 'L':
+      return [ stringToLiteral(value), end ];
+    case 'V':
+      return [ DF.variable(value.slice(1)), end ];
+    case 'D':
+      return [ DF.defaultGraph(), end ];
+    default: {
+      const terms: RDF.Term[] = [];
+      for (let position = colon + 1; position < end;) {
+        const [ term, next ] = readKey(key, position);
+        terms.push(term);
+        position = next;
+      }
+      return [ DF.quad(terms[0], terms[1], terms[2], terms[3]), end ];
+    }
+  }
+}
+
+/**
+ * Convert the termToString representation of a literal back to a literal.
+ * Unlike rdf-string's stringToTerm, this does not fail on values containing `--`.
+ * @param {string} value A literal string created by termToString.
+ * @return {Literal} The literal.
+ */
+function stringToLiteral(value: string): RDF.Literal {
+  // Valid datatype IRIs and language tags contain no quotes, so the last quote closes the value.
+  const quote = value.lastIndexOf('"');
+  const lexical = value.slice(1, quote);
+  const suffix = value.slice(quote + 1);
+  if (suffix.startsWith('^^')) {
+    return DF.literal(lexical, DF.namedNode(suffix.slice(2)));
+  }
+  if (suffix.startsWith('@')) {
+    const [ language, direction ] = suffix.slice(1).split('--');
+    return DF.literal(lexical, direction ? { language, direction: <'ltr' | 'rtl'> direction } : language);
+  }
+  return DF.literal(lexical);
+}
+
+/**
  * Create a hash-based index of the given graph.
  * @param {Quad[]} graph An array of quads, the order does not matter.
  * @return {{[p: string]: boolean}} A hash-based datastructure representing the graph.
@@ -194,7 +281,7 @@ export function getQuadsWithoutBlankNodes<TQ extends RDF.BaseQuad = RDF.Quad>(gr
 export function indexGraph<TQ extends RDF.BaseQuad = RDF.Quad>(graph: TQ[]): Record<string, boolean> {
   const index: Record<string, boolean> = {};
   for (const quad of graph) {
-    index[JSON.stringify(quadToStringQuad(quad))] = true;
+    index[termToKey(quad)] = true;
   }
   return index;
 }
@@ -205,7 +292,7 @@ export function indexGraph<TQ extends RDF.BaseQuad = RDF.Quad>(graph: TQ[]): Rec
  * @return {Quad[]} An array of quads, the order does not matter.
  */
 export function deindexGraph<TQ extends RDF.BaseQuad = RDF.Quad>(indexedGraph: Record<string, boolean>): TQ[] {
-  return Object.keys(indexedGraph).map(str => stringQuadToQuad(<IStringQuad>JSON.parse(str)));
+  return Object.keys(indexedGraph).map(key => <TQ> keyToTerm(key));
 }
 
 /**
@@ -290,7 +377,7 @@ export function hashTerms<TQ extends RDF.BaseQuad = RDF.Quad>(
  * Signatures are made up of grounded terms in quads that are associated with a term,
  * i.e., everything except for ungrounded blank nodes.
  * The hash is created by hashing a sorted list of each quad's signature,
- * where each quad signature is a concatenation of the signature of all grounded terms.
+ * where each quad signature is a concatenation of the signatures of its terms.
  *
  * Terms are considered grounded if they are a member in the given hash AND if they are not the given term.
  *
@@ -328,7 +415,7 @@ export function hashNumber(data: string): number {
 }
 
 /**
- * Convert the given quad to a string signature so that it can be used in the hash structure.
+ * Convert the given quad to a string signature by concatenating its term signatures, for use in the hash structure.
  * @param {Quad} quad A quad.
  * @param {ITermHash} hashes A grounded term hash object.
  * @param {Term} term A target term to compare with.
@@ -339,7 +426,7 @@ export function quadToSignature<TQ extends RDF.BaseQuad = RDF.Quad>(
   hashes: ITermHash,
   term: RDF.Term,
 ): string {
-  return getTerms(quad).map((quadTerm: RDF.Term) => termToSignature(quadTerm, hashes, term)).join('|');
+  return getTerms(quad).map((quadTerm: RDF.Term) => termToSignature(quadTerm, hashes, term)).join('');
 }
 
 /**
@@ -354,12 +441,13 @@ export function termToSignature(term: RDF.Term, hashes: ITermHash, target: RDF.T
     return '@self';
   }
   if (term.termType === 'BlankNode') {
-    return hashes[termToString(term)]?.toString() || '@blank';
+    const hash: number | undefined = hashes[termToString(term)];
+    return hash === undefined ? '@blank' : toLengthPrefixed('#', hash.toString());
   }
   if (term.termType === 'Quad') {
-    return `<${quadToSignature(term, hashes, target)}>`;
+    return toLengthPrefixed('Q', quadToSignature(term, hashes, target));
   }
-  return termToString(term);
+  return termToKey(term);
 }
 
 /**
