@@ -710,10 +710,10 @@ describe('hashTerms', () => {
       DF.blankNode('abc'),
     ], {})).toEqual([
       {
-        '_:abc': hashNumber('@self@self@selfD'),
+        '_:abc': hashNumber('@self@self@selfKD'),
       },
       {
-        '_:abc': hashNumber('@self@self@selfD'),
+        '_:abc': hashNumber('@self@self@selfKD'),
       },
     ]);
   });
@@ -734,10 +734,10 @@ describe('hashTerms', () => {
       DF.blankNode('abc'),
     ], {})).toEqual([
       {
-        '_:abc': hashNumber('@selfN4:def1N4:ghi2D@selfN4:def2N4:ghi2D'),
+        '_:abc': hashNumber('@selfKN4:def1KN4:ghi2KD@selfKN4:def2KN4:ghi2KD'),
       },
       {
-        '_:abc': hashNumber('@selfN4:def1N4:ghi2D@selfN4:def2N4:ghi2D'),
+        '_:abc': hashNumber('@selfKN4:def1KN4:ghi2KD@selfKN4:def2KN4:ghi2KD'),
       },
     ]);
   });
@@ -758,10 +758,10 @@ describe('hashTerms', () => {
       DF.blankNode('abc1'),
     ], {})).toEqual([
       {
-        '_:abc1': hashNumber('@selfN4:def1N4:ghi2D'),
+        '_:abc1': hashNumber('@selfKN4:def1KN4:ghi2KD'),
       },
       {
-        '_:abc1': hashNumber('@selfN4:def1N4:ghi2D'),
+        '_:abc1': hashNumber('@selfKN4:def1KN4:ghi2KD'),
       },
     ]);
   });
@@ -790,10 +790,10 @@ describe('hashTerms', () => {
       DF.blankNode('abc'),
     ], {})).toEqual([
       {
-        '_:abc': hashNumber('Q@selfN4:def1N4:ghi2DN3:defN3:ghiDQ@selfN4:def2N4:ghi2DN3:defN3:ghiD'),
+        '_:abc': hashNumber('Q@selfKN4:def1KN4:ghi2KDKN3:defKN3:ghiKDQ@selfKN4:def2KN4:ghi2KDKN3:defKN3:ghiKD'),
       },
       {
-        '_:abc': hashNumber('Q@selfN4:def1N4:ghi2DN3:defN3:ghiDQ@selfN4:def2N4:ghi2DN3:defN3:ghiD'),
+        '_:abc': hashNumber('Q@selfKN4:def1KN4:ghi2KDKN3:defKN3:ghiKDQ@selfKN4:def2KN4:ghi2KDKN3:defKN3:ghiKD'),
       },
     ]);
   });
@@ -822,10 +822,10 @@ describe('hashTerms', () => {
       DF.blankNode('abc1'),
     ], {})).toEqual([
       {
-        '_:abc1': hashNumber('Q@selfN4:def1N4:ghi2DN3:defN3:ghiD'),
+        '_:abc1': hashNumber('Q@selfKN4:def1KN4:ghi2KDKN3:defKN3:ghiKD'),
       },
       {
-        '_:abc1': hashNumber('Q@selfN4:def1N4:ghi2DN3:defN3:ghiD'),
+        '_:abc1': hashNumber('Q@selfKN4:def1KN4:ghi2KDKN3:defKN3:ghiKD'),
       },
     ]);
   });
@@ -849,7 +849,7 @@ describe('hashTerm', () => {
         DF.namedNode('abc'),
         DF.namedNode('abc'),
       ),
-    ], {})).toEqual([ true, hashNumber('@self@self@selfD') ]);
+    ], {})).toEqual([ true, hashNumber('@self@self@selfKD') ]);
   });
 
   it('should create grounded hashes for a single quad with different terms', () => {
@@ -859,7 +859,7 @@ describe('hashTerm', () => {
         DF.namedNode('def'),
         DF.namedNode('ghi'),
       ),
-    ], {})).toEqual([ true, hashNumber('@selfN3:defN3:ghiD') ]);
+    ], {})).toEqual([ true, hashNumber('@selfKN3:defKN3:ghiKD') ]);
   });
 
   it('should create grounded hashes for a single quad that has the a blank node that is not hashed', () => {
@@ -869,7 +869,7 @@ describe('hashTerm', () => {
         DF.namedNode('def'),
         DF.namedNode('ghi'),
       ),
-    ], {})).toEqual([ true, hashNumber('@selfN3:defN3:ghiD') ]);
+    ], {})).toEqual([ true, hashNumber('@selfKN3:defKN3:ghiKD') ]);
   });
 
   it('should create grounded hashes for a single quad with an external blank node', () => {
@@ -890,7 +890,7 @@ describe('hashTerm', () => {
         DF.blankNode('def'),
         DF.namedNode('ghi'),
       ),
-    ], {})).toEqual([ false, hashNumber('@self@blankN3:ghiD') ]);
+    ], {})).toEqual([ false, hashNumber('@self@blankKN3:ghiKD') ]);
   });
 
   it('should create ungrounded hashes for a two quads with the same blank node that is not hashed but also ' +
@@ -906,7 +906,7 @@ describe('hashTerm', () => {
         DF.blankNode('def2'),
         DF.namedNode('ghi2'),
       ),
-    ], {})).toEqual([ false, hashNumber('@self@blankN4:ghi1D@self@blankN4:ghi2D') ]);
+    ], {})).toEqual([ false, hashNumber('@self@blankKN4:ghi1KD@self@blankKN4:ghi2KD') ]);
   });
 
   it('should create ungrounded hashes for a two quads, one with the same blank node, and one with another ' +
@@ -922,7 +922,7 @@ describe('hashTerm', () => {
         DF.blankNode('def2'),
         DF.namedNode('ghi2'),
       ),
-    ], {})).toEqual([ false, hashNumber('@self@blankN4:ghi1D') ]);
+    ], {})).toEqual([ false, hashNumber('@self@blankKN4:ghi1KD') ]);
   });
 
   it('should create grounded hashes for a single quad with the blank node that is not hashed but also ' +
@@ -933,7 +933,7 @@ describe('hashTerm', () => {
         DF.blankNode('def'),
         DF.namedNode('ghi'),
       ),
-    ], { '_:def': 123 })).toEqual([ true, hashNumber('@self#123;N3:ghiD') ]);
+    ], { '_:def': 123 })).toEqual([ true, hashNumber('@self#123;KN3:ghiKD') ]);
   });
 
   it('should create grounded hashes for a single quad2 with the blank node that is not hashed but also ' +
@@ -944,7 +944,7 @@ describe('hashTerm', () => {
         DF.blankNode('def'),
         DF.namedNode('ghi'),
       ),
-    ], { '_:abc': 123 })).toEqual([ true, hashNumber('#123;@selfN3:ghiD') ]);
+    ], { '_:abc': 123 })).toEqual([ true, hashNumber('#123;@selfKN3:ghiKD') ]);
   });
 
   it('should return an empty hash for an unrelated nested quad', () => {
@@ -972,7 +972,7 @@ describe('hashTerm', () => {
         DF.namedNode('abc'),
         DF.namedNode('abc'),
       ),
-    ], {})).toEqual([ true, hashNumber('Q@self@self@selfD@self@selfD') ]);
+    ], {})).toEqual([ true, hashNumber('Q@self@self@selfKD@self@selfKD') ]);
   });
 
   it('should create grounded hashes for a single nested quad with different terms', () => {
@@ -986,7 +986,7 @@ describe('hashTerm', () => {
         DF.namedNode('abc'),
         DF.namedNode('abc'),
       ),
-    ], {})).toEqual([ true, hashNumber('Q@selfN3:defN3:ghiD@self@selfD') ]);
+    ], {})).toEqual([ true, hashNumber('Q@selfKN3:defKN3:ghiKD@self@selfKD') ]);
   });
 
   it('should create grounded hashes for a single nested quad that has the blank node that is not hashed', () => {
@@ -1000,7 +1000,7 @@ describe('hashTerm', () => {
         DF.blankNode('abc'),
         DF.blankNode('abc'),
       ),
-    ], {})).toEqual([ true, hashNumber('Q@selfN3:defN3:ghiD@self@selfD') ]);
+    ], {})).toEqual([ true, hashNumber('Q@selfKN3:defKN3:ghiKD@self@selfKD') ]);
   });
 
   it('should create grounded hashes for single nested quad where blank node in nested is not hashed', () => {
@@ -1014,7 +1014,7 @@ describe('hashTerm', () => {
         DF.namedNode('def'),
         DF.namedNode('ghi'),
       ),
-    ], {})).toEqual([ true, hashNumber('Q@selfN3:defN3:ghiDN3:defN3:ghiD') ]);
+    ], {})).toEqual([ true, hashNumber('Q@selfKN3:defKN3:ghiKDKN3:defKN3:ghiKD') ]);
   });
 
   it('should create ungrounded hashes for a single nested quad with the blank node that is not hashed but also ' +
@@ -1029,7 +1029,7 @@ describe('hashTerm', () => {
         DF.namedNode('def'),
         DF.namedNode('ghi'),
       ),
-    ], {})).toEqual([ false, hashNumber('Q@self@blankN3:ghiDN3:defN3:ghiD') ]);
+    ], {})).toEqual([ false, hashNumber('Q@self@blankKN3:ghiKDKN3:defKN3:ghiKD') ]);
   });
 
   it('should create ungrounded hashes for a two nested quads with the same blank node that is not hashed but also ' +
@@ -1055,7 +1055,7 @@ describe('hashTerm', () => {
       ),
     ], {})).toEqual([
       false,
-      hashNumber('Q@self@blankN4:ghi1DN3:defN3:ghiDQ@self@blankN4:ghi2DN3:defN3:ghiD'),
+      hashNumber('Q@self@blankKN4:ghi1KDKN3:defKN3:ghiKDQ@self@blankKN4:ghi2KDKN3:defKN3:ghiKD'),
     ]);
   });
 
@@ -1080,7 +1080,7 @@ describe('hashTerm', () => {
         DF.namedNode('def'),
         DF.namedNode('ghi'),
       ),
-    ], {})).toEqual([ false, hashNumber('Q@self@blankN4:ghi1DN3:defN3:ghiD') ]);
+    ], {})).toEqual([ false, hashNumber('Q@self@blankKN4:ghi1KDKN3:defKN3:ghiKD') ]);
   });
 
   it('should create grounded hashes for a single nested quad with the blank node that is not hashed but also ' +
@@ -1095,7 +1095,7 @@ describe('hashTerm', () => {
         DF.namedNode('def'),
         DF.namedNode('ghi'),
       ),
-    ], { '_:def': 123 })).toEqual([ true, hashNumber('Q@self#123;N3:ghiDN3:defN3:ghiD') ]);
+    ], { '_:def': 123 })).toEqual([ true, hashNumber('Q@self#123;KN3:ghiKDKN3:defKN3:ghiKD') ]);
   });
 
   it('should create grounded hashes for a single nested quad2 with the blank node that is not hashed but also ' +
@@ -1110,7 +1110,7 @@ describe('hashTerm', () => {
         DF.namedNode('def'),
         DF.namedNode('ghi'),
       ),
-    ], { '_:abc': 123 })).toEqual([ true, hashNumber('Q#123;@selfN3:ghiDN3:defN3:ghiD') ]);
+    ], { '_:abc': 123 })).toEqual([ true, hashNumber('Q#123;@selfKN3:ghiKDKN3:defKN3:ghiKD') ]);
   });
 });
 
@@ -1127,7 +1127,7 @@ describe('quadToSignature', () => {
       DF.namedNode('pred'),
       DF.blankNode('abc'),
       DF.defaultGraph(),
-    ), { '_:abc': 123 }, DF.namedNode('abc'))).toBe('@selfN4:pred#123;D');
+    ), { '_:abc': 123 }, DF.namedNode('abc'))).toBe('@selfKN4:pred#123;KD');
   });
 });
 
@@ -1141,7 +1141,7 @@ describe('termToSignature', () => {
   });
 
   it('should be the node string for non-equal non-blank terms', () => {
-    expect(termToSignature(DF.namedNode('abc'), {}, DF.namedNode('def'))).toBe('N3:abc');
+    expect(termToSignature(DF.namedNode('abc'), {}, DF.namedNode('def'))).toBe('KN3:abc');
   });
 
   it('should be @blank for non-equal blank terms that are not hashed yet', () => {
@@ -1178,7 +1178,7 @@ describe('termToSignature', () => {
       DF.namedNode('p2'),
       DF.namedNode('o2'),
       DF.namedNode('g2'),
-    ))).toBe('QN1:sN1:pN1:oN1:g');
+    ))).toBe('QKN1:sKN1:pKN1:oKN1:g');
   });
 
   it('should contain @blank for non-equal quads with blank nodes that are not hashed yet', () => {
@@ -1192,7 +1192,7 @@ describe('termToSignature', () => {
       DF.namedNode('p2'),
       DF.namedNode('o2'),
       DF.namedNode('g2'),
-    ))).toBe('QN1:sN1:p@blankN1:g');
+    ))).toBe('QKN1:sKN1:p@blankKN1:g');
   });
 
   it('should contain be the hash for non-equal quads with blank nodes that are hashed yet', () => {
@@ -1206,7 +1206,7 @@ describe('termToSignature', () => {
       DF.namedNode('p2'),
       DF.namedNode('o2'),
       DF.namedNode('g2'),
-    ))).toBe('QN1:sN1:p#123;N1:g');
+    ))).toBe('QKN1:sKN1:p#123;KN1:g');
   });
 });
 

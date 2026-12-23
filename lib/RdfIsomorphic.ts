@@ -366,7 +366,8 @@ export function termToSignature(term: RDF.Term, hashes: ITermHash, target: RDF.T
   if (term.termType === 'Quad') {
     return `Q${quadToSignature(term, hashes, target)}`;
   }
-  return termToUniqueKey(term);
+  // Tag the key, so that it can not clash with the signatures above, whatever its format is.
+  return `K${termToUniqueKey(term)}`;
 }
 
 /**
