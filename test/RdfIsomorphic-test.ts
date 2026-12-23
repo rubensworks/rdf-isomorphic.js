@@ -183,6 +183,28 @@ describe('isomorphic', () => {
     });
   });
 
+  describe('for pairs of blank nodes that link to each other', () => {
+    // The two nodes of a pair can not be distinguished, so they are never grounded.
+    function createPairs(...predicates: string[]): RDF.BaseQuad[] {
+      return predicates.flatMap((predicate, index) => {
+        const [ nodeA, nodeB ] = [ DF.blankNode(`a${index}`), DF.blankNode(`b${index}`) ];
+        return [ DF.quad(nodeA, DF.namedNode(predicate), nodeB), DF.quad(nodeB, DF.namedNode(predicate), nodeA) ];
+      });
+    }
+
+    it('should be isomorphic for the same predicates', () => {
+      expect(isomorphic(createPairs('p', 'q', 'q'), createPairs('q', 'p', 'q'))).toBe(true);
+    });
+
+    it('should not be isomorphic for different predicates', () => {
+      expect(isomorphic(createPairs('p', 'q'), createPairs('p', 'r'))).toBe(false);
+    });
+
+    it('should not be isomorphic for different numbers of the same predicates', () => {
+      expect(isomorphic(createPairs('p', 'q', 'q'), createPairs('p', 'p', 'q'))).toBe(false);
+    });
+  });
+
   describe('for literals that contain signature syntax', () => {
     it('should not be isomorphic for one quad whose literal spells out two quad signatures', () => {
       const graphA = [

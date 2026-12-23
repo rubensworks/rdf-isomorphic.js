@@ -97,8 +97,7 @@ export function getBijectionInner<TQ extends RDF.BaseQuad = RDF.Quad>(
   const nodesA: string[] = blankNodesA.map(termToString).sort((a, b) => a.localeCompare(b));
   const nodesB: string[] = blankNodesB.map(termToString).sort((a, b) => a.localeCompare(b));
   if (!arraysEqual(bijectionA, nodesA) || !arraysEqual(bijectionB, nodesB)) {
-    // I have not yet been able to find any pathological cases where this code is reached.
-    // This may be removable, but let's wait until someone proves that.
+    // This is for example reached if the graphs have different numbers of nodes with the same ungrounded hash.
     bijection = null;
 
     for (const blankNodeA of blankNodesA) {
