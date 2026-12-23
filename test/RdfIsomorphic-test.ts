@@ -488,9 +488,9 @@ describe('getQuadsWithoutBlankNodes', () => {
 });
 
 describe('termToKey and keyToTerm', () => {
-  it('should convert a term to and from its key', () => {
-    const term = DF.quad(DF.namedNode('s'), DF.namedNode('p'), DF.literal('o'));
-    expect(keyToTerm(termToKey(term))).toEqual(term);
+  it('should convert terms to and from their keys', () => {
+    const terms = [ DF.namedNode('s'), DF.quad(DF.namedNode('s'), DF.namedNode('p'), DF.literal('o')) ];
+    expect(terms.map(termToKey).map(keyToTerm)).toEqual(terms);
   });
 });
 

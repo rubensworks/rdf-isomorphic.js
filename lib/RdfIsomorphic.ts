@@ -3,13 +3,6 @@ import murmurHash3 from 'imurmurhash';
 import { termToString, termToUniqueKey, uniqueKeyToTerm } from 'rdf-string';
 import { everyTerms, getBlankNodes, getTerms, someTerms, uniqTerms, getTermsNested } from 'rdf-terms';
 
-export {
-  /** @deprecated Use termToUniqueKey from rdf-string instead. */
-  termToUniqueKey as termToKey,
-  /** @deprecated Use uniqueKeyToTerm from rdf-string instead. */
-  uniqueKeyToTerm as keyToTerm,
-} from 'rdf-string';
-
 /**
  * Determines if the two given graphs are isomorphic.
  *
@@ -190,6 +183,26 @@ export function getQuadsWithBlankNodes<TQ extends RDF.BaseQuad = RDF.Quad>(graph
 export function getQuadsWithoutBlankNodes<TQ extends RDF.BaseQuad = RDF.Quad>(graph: TQ[]): TQ[] {
   return graph.filter((quad: TQ) => everyTerms(quad, (value: RDF.Term) => value.termType !== 'BlankNode' &&
       !(value.termType === 'Quad' && getTermsNested(value).some(term => term.termType === 'BlankNode'))));
+}
+
+/**
+ * Convert the given term to a unique key.
+ * @param {Term} term A term.
+ * @return {string} The key of the term.
+ * @deprecated Use termToUniqueKey from rdf-string instead.
+ */
+export function termToKey(term: RDF.Term): string {
+  return termToUniqueKey(term);
+}
+
+/**
+ * Convert the given unique key back to a term.
+ * @param {string} key A key created by termToKey.
+ * @return {Term} The term the key was created from.
+ * @deprecated Use uniqueKeyToTerm from rdf-string instead.
+ */
+export function keyToTerm(key: string): RDF.Term {
+  return uniqueKeyToTerm(key);
 }
 
 /**
