@@ -1,7 +1,7 @@
 import type * as RDF from '@rdfjs/types';
 import murmurHash3 from 'imurmurhash';
 import { termToString, termToUniqueKey, uniqueKeyToTerm } from 'rdf-string';
-import { everyTerms, getBlankNodes, getTerms, someTerms, uniqTerms, getTermsNested } from 'rdf-terms';
+import { everyTermsNested, getBlankNodes, getTerms, getTermsNested, someTermsNested, uniqTerms } from 'rdf-terms';
 
 /**
  * Determines if the two given graphs are isomorphic.
@@ -171,8 +171,7 @@ export function hasValue(hash: Record<string, number | string>, value: number | 
  * @return {Quad[]} An array of quads with blank nodes
  */
 export function getQuadsWithBlankNodes<TQ extends RDF.BaseQuad = RDF.Quad>(graph: TQ[]): TQ[] {
-  return graph.filter((quad: TQ) => someTerms(quad, (value: RDF.Term) => value.termType === 'BlankNode' ||
-      (value.termType === 'Quad' && getTermsNested(value).some(term => term.termType === 'BlankNode'))));
+  return graph.filter(quad => someTermsNested(quad, term => term.termType === 'BlankNode'));
 }
 
 /**
@@ -181,8 +180,7 @@ export function getQuadsWithBlankNodes<TQ extends RDF.BaseQuad = RDF.Quad>(graph
  * @return {Quad[]} An array of quads without blank nodes
  */
 export function getQuadsWithoutBlankNodes<TQ extends RDF.BaseQuad = RDF.Quad>(graph: TQ[]): TQ[] {
-  return graph.filter((quad: TQ) => everyTerms(quad, (value: RDF.Term) => value.termType !== 'BlankNode' &&
-      !(value.termType === 'Quad' && getTermsNested(value).some(term => term.termType === 'BlankNode'))));
+  return graph.filter(quad => everyTermsNested(quad, term => term.termType !== 'BlankNode'));
 }
 
 /**
@@ -243,8 +241,7 @@ export function uniqGraph<TQ extends RDF.BaseQuad = RDF.Quad>(graph: TQ[]): TQ[]
  * @return {BlankNode[]} A list of (unique) blank nodes.
  */
 export function getGraphBlankNodes<TQ extends RDF.BaseQuad = RDF.Quad>(graph: TQ[]): RDF.BlankNode[] {
-  return uniqTerms(graph.map((quad: TQ) => getBlankNodes(getTermsNested(quad)))
-    .reduce((acc: RDF.BlankNode[], val: RDF.BlankNode[]) => [ ...acc, ...val ], []));
+  return uniqTerms(graph.flatMap(quad => getBlankNodes(getTermsNested(quad))));
 }
 
 /**
