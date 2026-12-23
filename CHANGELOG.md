@@ -1,6 +1,12 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+<a name="v2.1.0"></a>
+## [v2.1.0](https://github.com/rubensworks/rdf-isomorphic.js/compare/v2.0.1...v2.1.0) - 2026-12-23
+
+### Changed
+* [Use the unique term keys of rdf-string (#51)](https://github.com/rubensworks/rdf-isomorphic.js/commit/5c5433bdb3e08ce9487ced618e664bbaea502d55)
+
 <a name="v2.0.2"></a>
 ## [v2.0.2](https://github.com/rubensworks/rdf-isomorphic.js/compare/v2.0.1...v2.0.2) - 2026-12-12
 
