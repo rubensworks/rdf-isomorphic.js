@@ -64,67 +64,208 @@ export function getBijectionInner<TQ extends RDF.BaseQuad = RDF.Quad>(
   const [ hashesA, ungroundedHashesA ] = hashTerms(blankQuadsA, blankNodesA, groundedHashesA);
   const [ hashesB, ungroundedHashesB ] = hashTerms(blankQuadsB, blankNodesB, groundedHashesB);
 
-  // Break quickly if a graph contains a grounded node that is not contained in the other graph.
-  if (Object.keys(hashesA).length !== Object.keys(hashesB).length) {
+  // Break quickly if the graphs do not contain the same grounded node hashes.
+  const groundedValuesA: number[] = Object.values(hashesA).sort((a, b) => a - b);
+  const groundedValuesB: number[] = Object.values(hashesB).sort((a, b) => a - b);
+  if (blankNodesA.length !== blankNodesB.length || !arraysEqual(groundedValuesA, groundedValuesB)) {
     return null;
   }
-  for (const hashKeyA in hashesA) {
-    if (!hasValue(hashesB, hashesA[hashKeyA])) {
-      return null;
-    }
-  }
 
-  // Map the blank nodes from graph A to the blank nodes of graph B using the created hashes.
-  // Grounded hashes will also be equal, but not needed here, we will need them in the next recursion
-  // (as we only recurse on grounded nodes).
-  let bijection: IBijection | null = {};
+  // Map the blank nodes from graph A to the blank nodes of graph B using the grounded hashes.
+  // Only hashes that occur once in each graph identify a single node.
+  const groundedCountsA: Map<number, number> = countValues(hashesA);
+  const bijection: IBijection = {};
+  const unmappedA: string[] = [];
+  const unmappedB: Set<string> = new Set(blankNodesB.map(termToString));
   for (const blankNodeA of blankNodesA) {
     const blankNodeAString: string = termToString(blankNodeA);
-    const blankNodeAHash: number = ungroundedHashesA[blankNodeAString];
-    for (const blankNodeBString in ungroundedHashesB) {
-      if (ungroundedHashesB[blankNodeBString] === blankNodeAHash) {
-        bijection[blankNodeAString] = blankNodeBString;
-        delete ungroundedHashesB[blankNodeBString];
-        break;
-      }
+    const hash: number | undefined = hashesA[blankNodeAString];
+    if (hash !== undefined && groundedCountsA.get(hash) === 1) {
+      const blankNodeBString: string = Object.keys(hashesB).find(key => hashesB[key] === hash)!;
+      bijection[blankNodeAString] = blankNodeBString;
+      unmappedB.delete(blankNodeBString);
+    } else {
+      unmappedA.push(blankNodeAString);
     }
   }
 
-  // Check if all nodes from graph A and B are present in the bijection,
-  // if not, speculatively mark pairs with matching ungrounded hashes as bijected, and recurse.
-  const bijectionA: string[] = Object.keys(bijection).sort((a, b) => a.localeCompare(b));
-  const bijectionB: string[] = hashValues(bijection).sort((a, b) => a.localeCompare(b));
-  const nodesA: string[] = blankNodesA.map(termToString).sort((a, b) => a.localeCompare(b));
-  const nodesB: string[] = blankNodesB.map(termToString).sort((a, b) => a.localeCompare(b));
-  if (!arraysEqual(bijectionA, nodesA) || !arraysEqual(bijectionB, nodesB)) {
-    // This is for example reached if the graphs have different numbers of nodes with the same ungrounded hash.
-    bijection = null;
+  // If all nodes are mapped, the bijection is only valid if it maps every quad of graph A onto graph B.
+  if (unmappedA.length === 0) {
+    return isBijectionValid(bijection, blankQuadsA, blankQuadsB) ? bijection : null;
+  }
 
-    for (const blankNodeA of blankNodesA) {
-      // Only replace ungrounded node hashes
-      const blankNodeAString: string = termToString(blankNodeA);
-      if (!hashesA[blankNodeAString]) {
-        for (const blankNodeB of blankNodesB) {
-          // Only replace ungrounded node hashes
-          const blankNodeBString: string = termToString(blankNodeB);
-          if (!hashesB[blankNodeBString] &&
-            ungroundedHashesA[blankNodeAString] === ungroundedHashesB[blankNodeBString]) {
-            const hash: number = hashNumber(blankNodeAString);
-            bijection = getBijectionInner(
-              blankQuadsA,
-              blankQuadsB,
-              blankNodesA,
-              blankNodesB,
-              { ...hashesA, [blankNodeAString]: hash },
-              { ...hashesB, [blankNodeBString]: hash },
-            );
+  // Parts of the graph that are only connected via mapped nodes do not influence each other.
+  // If two such parts match, no other pairing of them has to be tried, so each part is matched only once.
+  const partsA: TQ[][] = splitQuads(blankQuadsA, unmappedA);
+  const partsB: TQ[][] = splitQuads(blankQuadsB, [ ...unmappedB ]);
+  if (partsA.length !== partsB.length) {
+    return null;
+  }
+  if (partsA.length > 1) {
+    for (const partA of partsA) {
+      const nodesA: RDF.BlankNode[] = getGraphBlankNodes(partA);
+      let partBijection: IBijection | null = null;
+      for (let i = 0; i < partsB.length && !partBijection; i++) {
+        const nodesB: RDF.BlankNode[] = getGraphBlankNodes(partsB[i]);
+        if (partA.length === partsB[i].length && nodesA.length === nodesB.length) {
+          partBijection = getBijectionInner(
+            partA,
+            partsB[i],
+            nodesA,
+            nodesB,
+            pickHashes(hashesA, nodesA),
+            pickHashes(hashesB, nodesB),
+          );
+          if (partBijection) {
+            partsB.splice(i, 1);
           }
         }
       }
+      if (!partBijection) {
+        return null;
+      }
+      Object.assign(bijection, partBijection);
+    }
+    // This also checks the quads that only contain mapped nodes, which are not in any part.
+    return isBijectionValid(bijection, blankQuadsA, blankQuadsB) ? bijection : null;
+  }
+
+  // Otherwise, speculatively mark the first unmapped node of graph A as bijected
+  // with each unmapped node of graph B that has the same hash, and recurse.
+  // That node must map to one of these candidates, so if none of them works, there is no bijection.
+  const blankNodeAString: string = unmappedA[0];
+  const blankNodeAHash: number = hashesA[blankNodeAString] ?? ungroundedHashesA[blankNodeAString];
+  // The mark must not be in use yet, as the marked nodes would otherwise remain unmapped.
+  const usedHashes: Set<number> = new Set([ 0, ...groundedValuesA, ...groundedValuesB ]);
+  let mark: number = hashNumber(blankNodeAString);
+  while (usedHashes.has(mark)) {
+    mark++;
+  }
+  for (const blankNodeBString of unmappedB) {
+    const blankNodeBHash: number = hashesB[blankNodeBString] ?? ungroundedHashesB[blankNodeBString];
+    if (blankNodeAHash === blankNodeBHash) {
+      const result: IBijection | null = getBijectionInner(
+        blankQuadsA,
+        blankQuadsB,
+        blankNodesA,
+        blankNodesB,
+        { ...hashesA, [blankNodeAString]: mark },
+        { ...hashesB, [blankNodeBString]: mark },
+      );
+      if (result) {
+        return result;
+      }
     }
   }
 
-  return bijection;
+  return null;
+}
+
+/**
+ * Split the given quads into parts that have none of the given blank nodes in common.
+ * @param {Quad[]} quads An array of quads.
+ * @param {string[]} nodes The blank nodes that connect quads.
+ * @return {Quad[][]} The parts, without the quads that contain none of the given nodes.
+ */
+function splitQuads<TQ extends RDF.BaseQuad = RDF.Quad>(quads: TQ[], nodes: string[]): TQ[][] {
+  const quadsByNode: Map<string, TQ[]> = new Map(nodes.map(node => [ node, []]));
+  const getNodes = (quad: TQ): string[] => getBlankNodes(getTermsNested(quad))
+    .map(termToString)
+    .filter(node => quadsByNode.has(node));
+  for (const quad of quads) {
+    for (const node of getNodes(quad)) {
+      quadsByNode.get(node)!.push(quad);
+    }
+  }
+
+  const parts: TQ[][] = [];
+  const visited: Set<string> = new Set();
+  for (const start of nodes) {
+    if (!visited.has(start)) {
+      visited.add(start);
+      const part: Set<TQ> = new Set();
+      const queue: string[] = [ start ];
+      while (queue.length > 0) {
+        for (const quad of quadsByNode.get(queue.pop()!)!) {
+          part.add(quad);
+          for (const node of getNodes(quad)) {
+            if (!visited.has(node)) {
+              visited.add(node);
+              queue.push(node);
+            }
+          }
+        }
+      }
+      parts.push([ ...part ]);
+    }
+  }
+  return parts;
+}
+
+/**
+ * Get the hashes of the given blank nodes.
+ * @param {ITermHash} hashes A grounded term hash object.
+ * @param {BlankNode[]} nodes Blank nodes.
+ * @return {ITermHash} The grounded hashes of only the given nodes.
+ */
+function pickHashes(hashes: ITermHash, nodes: RDF.BlankNode[]): ITermHash {
+  const picked: ITermHash = {};
+  for (const node of nodes.map(termToString)) {
+    if (hashes[node] !== undefined) {
+      picked[node] = hashes[node];
+    }
+  }
+  return picked;
+}
+
+/**
+ * Count how often each value occurs in the given hash.
+ * @param hash A hash.
+ * @return {Map<number, number>} A map from value to number of occurrences.
+ */
+function countValues(hash: ITermHash): Map<number, number> {
+  const counts: Map<number, number> = new Map();
+  for (const key in hash) {
+    counts.set(hash[key], (counts.get(hash[key]) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/**
+ * Check if the given bijection maps every quad of graph A onto a quad of graph B.
+ * @param {IBijection} bijection A bijection from blank nodes of graph A to blank nodes of graph B.
+ * @param {Quad[]} blankQuadsA Unique quads with blank nodes of graph A.
+ * @param {Quad[]} blankQuadsB Unique quads with blank nodes of graph B.
+ * @return {boolean} If the bijection maps graph A onto graph B.
+ */
+export function isBijectionValid<TQ extends RDF.BaseQuad = RDF.Quad>(
+  bijection: IBijection,
+  blankQuadsA: TQ[],
+  blankQuadsB: TQ[],
+): boolean {
+  if (blankQuadsA.length !== blankQuadsB.length) {
+    return false;
+  }
+  const quadsB: Set<string> = new Set(blankQuadsB.map(quad => quadToMappedString(quad)));
+  return blankQuadsA.every(quad => quadsB.has(quadToMappedString(quad, bijection)));
+}
+
+/**
+ * Convert the given quad to a string, replacing blank nodes using the given bijection.
+ * @param {Quad} quad A quad.
+ * @param {IBijection} bijection An optional bijection to rename blank nodes with.
+ * @return {string} A string representation of the quad.
+ */
+function quadToMappedString(quad: RDF.BaseQuad, bijection?: IBijection): string {
+  return JSON.stringify(getTerms(quad).map((term: RDF.Term) => {
+    if (term.termType === 'Quad') {
+      return quadToMappedString(term, bijection);
+    }
+    if (term.termType === 'BlankNode') {
+      return bijection ? bijection[termToString(term)] : termToString(term);
+    }
+    return termToUniqueKey(term);
+  }));
 }
 
 function arraysEqual(array1: any[], array2: any[]): boolean {
